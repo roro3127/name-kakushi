@@ -323,10 +323,13 @@
             <button id="wmZoomOut">－</button>
             <span class="zlabel" id="wmZoomLabel">100%</span>
             <button id="wmZoomIn">＋</button>
+            <label style="display:flex;align-items:center;gap:5px;margin:0 0 0 auto;font-size:.78rem;color:var(--ink-soft);white-space:nowrap;cursor:pointer;">
+              <input type="checkbox" id="wmGuides" checked style="width:auto;margin:0;"> 透かしの位置を枠で表示
+            </label>
           </div>
           <div class="canvas-wrap">
             <canvas id="wmCanvas" style="touch-action:none;cursor:grab;"></canvas>
-            <p class="small-note" style="text-align:center;margin-top:8px;">「1箇所（サイン風）」は、画像上の文字やロゴを指でドラッグして好きな場所へ動かせるよ。</p>
+            <p class="small-note" style="text-align:center;margin-top:8px;">2本指で拡大・縮小・移動できるよ。「1箇所（サイン風）」は、画像上の文字やロゴを指でドラッグして好きな場所へ動かせるよ。</p>
           </div>
 
           <div class="toolbar">
@@ -1240,7 +1243,8 @@ function render(){
   edCtx.drawImage(baseImg, 0, 0);
   /* 消しゴム中は隠しレイヤーを薄くして、下の文字が透けるように */
   edCtx.save();
-  if(tool==='eraser') edCtx.globalAlpha = .45;
+  /* 消しゴム中・線や隠しパーツを選択中は、下の文字が見えるように薄くする */
+  if(tool==='eraser' || (selected && selected.type==='op')) edCtx.globalAlpha = .45;
   edCtx.drawImage(overlayCanvas, 0, 0);
   if(activeStroke && scratchCanvas) edCtx.drawImage(scratchCanvas, 0, 0);
   edCtx.restore();
@@ -1838,8 +1842,11 @@ function opHandles(op){
   return [ {key:'tl',x:b.x0,y:b.y0}, {key:'tr',x:b.x1,y:b.y0}, {key:'bl',x:b.x0,y:b.y1}, {key:'br',x:b.x1,y:b.y1} ];
 }
 function hitOpHandle(op, ip){
-  const r=20/view.scale;
-  return opHandles(op).find(h=>Math.hypot(ip.x-h.x, ip.y-h.y)<=r) || null;
+  /* 指でも掴みやすいよう広めに判定して、一番近いつまみを選ぶ */
+  const r=34/view.scale;
+  let best=null, bd=Infinity;
+  opHandles(op).forEach(h=>{ const d=Math.hypot(ip.x-h.x, ip.y-h.y); if(d<=r && d<bd){ bd=d; best=h; } });
+  return best;
 }
 function drawOpSelection(ctx){
   const op=getOpById(selected.id); if(!op) return;
@@ -1850,7 +1857,7 @@ function drawOpSelection(ctx){
   ctx.strokeRect(b.x-pad,b.y-pad,b.w+pad*2,b.h+pad*2);
   ctx.setLineDash([]);
   opHandles(op).forEach(h=>{
-    ctx.beginPath(); ctx.arc(h.x,h.y,9/view.scale,0,Math.PI*2);
+    ctx.beginPath(); ctx.arc(h.x,h.y,12/view.scale,0,Math.PI*2);
     ctx.fillStyle='#ffffff'; ctx.fill();
     ctx.lineWidth=3/view.scale; ctx.strokeStyle='#e8776a'; ctx.stroke();
   });
@@ -1907,7 +1914,7 @@ function renderOpSelBar(bar){
   const twoPt = op.t==='stroke' && op.points.length===2;
   bar.innerHTML = `
     <span class="small-note" style="color:#cfc7ba;flex:none;">${isBox?'🟪 隠しパーツ選択中':'🖍️ 線を選択中'}</span>
-    <span class="small-note" style="color:#cfc7ba;flex:none;">${twoPt?'両端の○で伸ばせるよ':'四隅の○で伸ばせるよ'}</span>
+    <span class="small-note" style="color:#cfc7ba;flex:none;">${twoPt?'両端の○で伸ばせるよ':'四隅の○で伸ばせるよ'}・画面を動かすときは2本指</span>
     <button class="chip" id="opThinner">${isBox?'🔽 小さく':'➖ 細く'}</button>
     <button class="chip" id="opThicker">${isBox?'🔼 大きく':'➕ 太く'}</button>
     ${isBox?'':'<label>透明度</label><input type="range" id="opOpacity" min="10" max="100" value="'+Math.round((Number.isFinite(+op.opacity)?+op.opacity:1)*100)+'">'}
@@ -2017,7 +2024,8 @@ edCanvas.addEventListener('pointerdown', (e)=>{
       updateSelBar(); requestRender();
     } else {
       /* ドラッグなら画面移動、動かさずに離したら「タップ」として線などを選択 */
-      panStart = { x:sp.x, y:sp.y, tx:view.tx, ty:view.ty, ip, moved:false };
+      /* 線などを選択中は、1本指で画面が動かないようにする（調整中にズレないように）。画面移動は2本指で */
+      panStart = { x:sp.x, y:sp.y, tx:view.tx, ty:view.ty, ip, moved:false, locked: !!(selOp) };
     }
     return;
   }
@@ -2107,6 +2115,7 @@ edCanvas.addEventListener('pointermove', (e)=>{
   }
   if(panStart){
     if(Math.hypot(sp.x-panStart.x, sp.y-panStart.y) > 6) panStart.moved = true;
+    if(panStart.locked) return;
     view.tx = panStart.tx + (sp.x - panStart.x);
     view.ty = panStart.ty + (sp.y - panStart.y);
     requestRender();
@@ -2629,10 +2638,21 @@ setupDropzone('dropzoneWm','fileWm', (file)=>{
   reader.readAsDataURL(file);
 });
 
-function setWmZoom(z){
-  wmZoom = Math.min(4, Math.max(0.3, z));
+/* focus：指の位置など、拡大しても動かしたくない画面上の点（clientX/Y） */
+function setWmZoom(z, focus){
+  const wrap = wmCanvas.parentElement;
+  const before = wmCanvas.getBoundingClientRect();
+  const wr = wrap.getBoundingClientRect();
+  const fx = focus ? focus.x : wr.left + wr.width/2;
+  const fy = focus ? focus.y : wr.top + Math.min(wr.height, before.height)/2;
+  const ux = before.width ? (fx - before.left)/before.width : .5;
+  const uy = before.height ? (fy - before.top)/before.height : .5;
+  wmZoom = Math.min(5, Math.max(0.3, z));
   wmCanvas.style.width = (wmZoom*100)+'%';
   document.getElementById('wmZoomLabel').textContent = Math.round(wmZoom*100)+'%';
+  const after = wmCanvas.getBoundingClientRect();
+  wrap.scrollLeft += (after.left + ux*after.width) - fx;
+  wrap.scrollTop += (after.top + uy*after.height) - fy;
 }
 document.getElementById('wmZoomIn').addEventListener('click', ()=>setWmZoom(wmZoom+0.25));
 document.getElementById('wmZoomOut').addEventListener('click', ()=>setWmZoom(wmZoom-0.25));
@@ -2877,18 +2897,60 @@ function hitWmLayer(l,x,y){
   return lx>=b.minX-pad && lx<=b.maxX+pad && ly>=b.minY-pad && ly<=b.maxY+pad;
 }
 
+function wmShowGuides(){ const el=document.getElementById('wmGuides'); return !el || el.checked; }
+document.getElementById('wmGuides').addEventListener('change', ()=>drawWmScene());
+/* 2本指で拡大縮小・移動、拡大中は1本指（透かし以外の場所）で画面移動 */
+const wmPointers = new Map();
+let wmPinch = null, wmPan = null;
 wmCanvas.addEventListener('pointerdown', e=>{
   if(!wmImg) return;
+  wmPointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  wmCanvas.setPointerCapture?.(e.pointerId);
+  if(wmPointers.size===2){
+    wmDrag=null; wmPan=null;
+    const [a,b]=[...wmPointers.values()];
+    wmPinch={ dist:Math.hypot(a.x-b.x,a.y-b.y)||1, zoom:wmZoom, cx:(a.x+b.x)/2, cy:(a.y+b.y)/2 };
+    return;
+  }
+  if(wmPointers.size>2) return;
   const p=wmCanvasPoint(e);
   const l=[...wmLayers].reverse().find(x=>hitWmLayer(x,p.x,p.y));
-  if(!l){ wmSelectedLayerId=null; drawWmScene(); return; }
+  if(!l){
+    wmSelectedLayerId=null; drawWmScene();
+    const wrap=wmCanvas.parentElement;
+    wmPan={ x:e.clientX, y:e.clientY, sl:wrap.scrollLeft, st:wrap.scrollTop };
+    return;
+  }
   wmSelectedLayerId=l.id;
   wmDrag={ id:l.id, dx:p.x-l.x*wmCanvas.width, dy:p.y-l.y*wmCanvas.height };
-  wmCanvas.setPointerCapture?.(e.pointerId);
   wmCanvas.style.cursor='grabbing';
   drawWmScene();
 });
 wmCanvas.addEventListener('pointermove', e=>{
+  if(wmPointers.has(e.pointerId)) wmPointers.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(wmPinch && wmPointers.size>=2){
+    e.preventDefault();
+    const [a,b]=[...wmPointers.values()];
+    const dist=Math.hypot(a.x-b.x,a.y-b.y)||1, cx=(a.x+b.x)/2, cy=(a.y+b.y)/2;
+    setWmZoom(wmPinch.zoom*dist/wmPinch.dist, {x:cx, y:cy});
+    /* 指の中心が動いた分だけ画面もついてくる */
+    const wrap=wmCanvas.parentElement;
+    wrap.scrollLeft -= cx-wmPinch.cx; wrap.scrollTop -= cy-wmPinch.cy;
+    wmPinch.cx=cx; wmPinch.cy=cy;
+    return;
+  }
+  if(wmPan){
+    e.preventDefault();
+    /* 枠の中をスクロール。端まで行ったら、残りはページ全体をスクロール */
+    const wrap=wmCanvas.parentElement;
+    const dx=e.clientX-wmPan.x, dy=e.clientY-wmPan.y;
+    wmPan.x=e.clientX; wmPan.y=e.clientY;
+    const t0=wrap.scrollTop;
+    wrap.scrollLeft -= dx; wrap.scrollTop -= dy;
+    const restY = -dy - (wrap.scrollTop - t0);
+    if(Math.abs(restY)>0.5) window.scrollBy(0, restY);
+    return;
+  }
   if(!wmDrag) return;
   e.preventDefault();
   const p=wmCanvasPoint(e), l=getLayerById(wmDrag.id);
@@ -2899,12 +2961,20 @@ wmCanvas.addEventListener('pointermove', e=>{
   drawWmScene();
 });
 function endWmDrag(e){
+  wmPointers.delete(e.pointerId);
+  if(wmPointers.size<2) wmPinch=null;
+  if(wmPointers.size===0) wmPan=null;
   if(!wmDrag) return;
   wmDrag=null; wmCanvas.style.cursor='grab';
   try{ wmCanvas.releasePointerCapture?.(e.pointerId); }catch(_e){}
   drawWmScene();
 }
 wmCanvas.addEventListener('pointerup',endWmDrag);
+wmCanvas.addEventListener('wheel', e=>{
+  if(!wmImg || !e.ctrlKey) return; /* トラックパッドのピンチ／Ctrl+ホイールで拡大縮小 */
+  e.preventDefault();
+  setWmZoom(wmZoom*(e.deltaY<0?1.1:1/1.1), {x:e.clientX, y:e.clientY});
+}, {passive:false});
 wmCanvas.addEventListener('pointercancel',endWmDrag);
 
 function drawWmScene(forExport){
@@ -2923,7 +2993,17 @@ function drawWmScene(forExport){
       ctx.translate(cx, cy);
       ctx.rotate(l.angle * Math.PI/180);
       const markBounds = wmMarkBounds(l, canvas, ctx);
-      if(showSelection){
+      if(showSelection==='guide'){
+        /* 白い透かしでも見失わないよう、白と濃い色の二重点線で囲む */
+        const pad=Math.max(4,canvas.width*.004);
+        const bx=markBounds.minX-pad, by=markBounds.minY-pad, bw=(markBounds.maxX-markBounds.minX)+pad*2, bh=(markBounds.maxY-markBounds.minY)+pad*2;
+        const lw=Math.max(1.5,canvas.width*.0018), dash=Math.max(6,canvas.width*.008);
+        ctx.save();
+        ctx.globalAlpha=l.layout==='tile' ? .55 : .95;
+        ctx.lineWidth=lw*2.2; ctx.setLineDash([]); ctx.strokeStyle='rgba(255,255,255,.9)'; ctx.strokeRect(bx,by,bw,bh);
+        ctx.lineWidth=lw; ctx.setLineDash([dash,dash*.7]); ctx.strokeStyle='rgba(60,50,45,.95)'; ctx.strokeRect(bx,by,bw,bh);
+        ctx.restore();
+      } else if(showSelection){
         const pad=Math.max(6,canvas.width*.006);
         ctx.save();
         ctx.globalAlpha=1;
@@ -2954,13 +3034,13 @@ function drawWmScene(forExport){
       const step = l.spacing;
       for(let yy=-step; yy<canvas.height+step; yy+=step){
         for(let xx=-step; xx<canvas.width+step; xx+=step){
-          drawOneMark(xx, yy);
+          drawOneMark(xx, yy, (!forExport && wmShowGuides()) ? 'guide' : false);
         }
       }
     } else {
       normalizeWmLayerPosition(l);
       const placed = clampWmLayer(l,canvas,ctx);
-      drawOneMark(placed.cx, placed.cy, !forExport && wmSelectedLayerId===l.id);
+      drawOneMark(placed.cx, placed.cy, forExport ? false : (wmSelectedLayerId===l.id ? true : (wmShowGuides() ? 'guide' : false)));
     }
     ctx.restore();
   });
@@ -3133,6 +3213,7 @@ function applyWmImage(item, layerId){
   /* まだ初期文字のままなら、文字はオフにしてロゴだけにする */
   if(l.text==='@your_name') l.types = l.types.filter(t=>t!=='text');
   l.logoDataUrl = item.src; l.logoId = item.id;
+  if(l.layout==='single') wmSelectedLayerId = l.id;
   setLayerLogo(l, item.src);
   renderWmLayerCards(); renderWmImgGrid();
   toast(wmImg ? `「${item.name}」を透かしに入れたよ` : `「${item.name}」をセットしたよ。画像を選ぶと透かしが入るよ`);
