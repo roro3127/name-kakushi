@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>おなまえ、かくれんぼ。</title>
+<title>ないしょフィルター</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Yomogi&family=Hachi+Maru+Pop&family=Dancing+Script&family=Pacifico&family=Great+Vibes&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Yomogi&family=Hachi+Maru+Pop&family=Kiwi+Maru:wght@500&family=Zen+Maru+Gothic:wght@700&family=Klee+One:wght@600&family=Mochiy+Pop+One&family=Yusei+Magic&family=DotGothic16&family=Dancing+Script&family=Pacifico&family=Great+Vibes&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.0.4/dist/tesseract.min.js"></script>
 <style>
   :root{
@@ -200,6 +200,8 @@
     border-bottom:1px solid rgba(255,255,255,.08);
   }
   .ed-selbar.show{ display:flex; }
+  .ed-selbar label{ margin:0; color:#cfc7ba; font-size:.72rem; white-space:nowrap; flex:none; }
+  .ed-selbar input[type=range]{ width:100px; flex:none; accent-color:var(--coral); }
   #ocrOverlay{
     position:absolute; inset:0; background:rgba(30,28,26,.75); z-index:10;
     display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px; color:#f5efe6;
@@ -209,13 +211,22 @@
   #ocrOverlay .obar-bg{ width:min(280px,80%); height:8px; background:rgba(255,255,255,.15); border-radius:8px; overflow:hidden; }
   #ocrOverlay .obar{ height:100%; width:0%; background:var(--coral); transition:.15s; }
   #ocrOverlay .olabel{ font-size:.78rem; color:#cfc7ba; }
+  .wm-img-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:8px; margin-top:8px; }
+  .wm-img-item{ border:1px solid var(--line); border-radius:12px; background:var(--paper); padding:6px; display:flex; flex-direction:column; gap:4px; }
+  .wm-img-item.on{ border-color:var(--coral); box-shadow:0 0 0 2px rgba(232,119,106,.25); }
+  .wm-img-thumb{ border:none; padding:0; cursor:pointer; border-radius:8px; height:64px; display:flex; align-items:center; justify-content:center;
+    background-color:#fff; background-image:linear-gradient(45deg,#eee 25%,transparent 25%,transparent 75%,#eee 75%),linear-gradient(45deg,#eee 25%,transparent 25%,transparent 75%,#eee 75%);
+    background-size:12px 12px; background-position:0 0,6px 6px; }
+  .wm-img-thumb img{ max-width:100%; max-height:60px; object-fit:contain; display:block; }
+  .wm-img-name{ font-size:.7rem; text-align:center; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--ink-soft); }
+  .wm-img-acts{ display:flex; justify-content:center; gap:2px; }
+  .wm-img-acts .icon-btn{ padding:2px 4px; font-size:.8rem; }
 </style>
 </head>
 <body>
 
 <header>
-  <h1>🙈 おなまえ、かくれんぼ。</h1>
-  <p>SNSに載せる前の、かわいいひと手間</p>
+  <h1>🙈 ないしょフィルター</h1>
 </header>
 
 <div class="tabs">
@@ -254,9 +265,7 @@
     <option value="marker">透けマーカー</option>
     <option value="watercolor">水彩</option>
     <option value="gingham">チェック布</option>
-    <option value="flowers">小花マステ</option>
-    <option value="daisy">デイジー</option>
-    <option value="stars">星空マステ（手描き）</option>
+            <option value="stars">星空マステ（手描き）</option>
     <option value="tape-watercolor">素材マステ（水彩）</option>
     <option value="tape-stars">素材マステ（星空）</option>
     <option value="solid">丸ペン</option>
@@ -284,6 +293,16 @@
   <section id="panel-wm" class="panel">
     <div class="grid2">
       <div>
+        <div class="section-title">🖼️ マイ透かし画像</div>
+        <p class="small-note" style="line-height:1.7;margin:0 0 6px;">よく使うロゴやサインの画像を登録しておくと、タップするだけで透かしに入るよ</p>
+        <div class="row-flex" style="align-items:center;">
+          <input type="text" id="wmImgSearch" placeholder="検索...">
+          <button class="btn btn-primary" id="btnWmImgAdd" style="flex:none;">＋ 登録</button>
+        </div>
+        <input type="file" id="wmImgFile" accept="image/*" style="display:none;">
+        <div id="wmImgGrid" class="wm-img-grid"></div>
+        <p class="small-note" id="wmImgEmpty">まだ登録がないよ。「＋ 登録」から画像を選んでね</p>
+        <div class="divider"></div>
         <div class="section-title">💾 保存済みプリセット</div>
         <div id="presetList"></div>
         <p class="small-note" id="presetEmptyNote">まだプリセットはないよ</p>
@@ -320,6 +339,16 @@
     </div>
   </section>
 
+  <section id="backupBox" style="margin-top:14px;background:var(--white);border-radius:14px;box-shadow:var(--shadow);padding:18px;">
+    <div class="section-title">🗂️ バックアップ</div>
+    <p class="small-note" style="line-height:1.7;margin:0 0 8px;">登録した名前・絵文字・マイスタンプ・マイ透かし画像・プリセットをまとめてファイルに保存／復元できるよ。機種変更やブラウザを変えるときに使ってね</p>
+    <div class="toolbar">
+      <button class="btn btn-outline" id="btnExport">⬇️ 書き出す（JSON）</button>
+      <button class="btn btn-outline" id="btnImport">⬆️ 読み込む</button>
+      <input type="file" id="importFile" accept="application/json,.json" style="display:none;">
+    </div>
+  </section>
+
 </main>
 
 <!-- ==================== フルスクリーン編集画面 ==================== -->
@@ -352,20 +381,24 @@
         <option value="paint">絵の具</option>
         <option value="watercolor">水彩</option>
         <option value="gingham">チェック布</option>
-        <option value="flowers">小花マステ</option>
-        <option value="daisy">デイジー</option>
-        <option value="stars">星空マステ（手描き）</option>
+                        <option value="stars">星空マステ（手描き）</option>
         <option value="tape-watercolor">素材マステ（水彩）</option>
         <option value="tape-stars">素材マステ（星空）</option>
         <option value="solid">丸ペン</option>
+        <option value="arrow">矢印ペン</option>
       </select>
+      <button class="chip" id="brushRulerBtn" type="button" title="フリーハンドと定規（まっすぐ）を切り替え">〰️ フリーハンド</button>
       <select id="brushTapeVariant" style="display:none;max-width:170px;"></select>
       <input type="color" id="brushColor" value="#fff176">
       <label>太さ</label>
       <input type="range" id="brushWidth" min="8" max="120" value="36">
+      <label>透明度</label>
+      <input type="range" id="brushOpacity" min="10" max="100" value="100">
+      <span class="small-note" id="brushOpacityLabel" style="color:#cfc7ba;flex:none;min-width:34px;">100%</span>
     </div>
 
     <div class="ed-subbar" id="sub-mosaic">
+      <button class="chip" id="mosaicRulerBtn" type="button" title="フリーハンドと定規（まっすぐ）を切り替え">〰️ フリーハンド</button>
       <select id="mosaicKind">
         <option value="mosaic">モザイク</option>
         <option value="blur">霧ぼかし</option>
@@ -379,6 +412,7 @@
     <div class="ed-subbar" id="sub-stamp">
       <span class="small-note" style="color:#cfc7ba;flex:none;">好きなスタンプを選んで画像をタップ→</span>
       <div id="stampChips" style="display:flex;gap:6px;align-items:center;"></div>
+      <button class="chip" id="stampEmojiManage">😊 絵文字登録</button>
       <button class="chip" id="stampCustom">✏️ 文字</button>
       <button class="chip" id="stampImageAdd">🖼️ 画像追加</button>
       <button class="chip" id="stampManage">⚙️ 管理</button>
@@ -415,7 +449,7 @@ let appData = loadData();
 function loadData(){
   try{
     const raw = localStorage.getItem(STORAGE_KEY);
-    if(!raw) return { names:[], wmPresets:[], customStamps:[], hidePrefs:{ kind:'marker', color:'#fff176', variant:0 } };
+    if(!raw) return { names:[], wmPresets:[], customStamps:[], customEmojis:[], hidePrefs:{ kind:'marker', color:'#fff176', variant:0 } };
     const d = JSON.parse(raw);
     d.names = (d.names||[]).map(n=>({
       ...n,
@@ -424,15 +458,18 @@ function loadData(){
       hideColor: n.hideColor || n.color || d.hidePrefs?.color || '#fff176',
       hideVariant: Number.isFinite(+n.hideVariant) ? +n.hideVariant : (Number.isFinite(+d.hidePrefs?.variant) ? +d.hidePrefs.variant : 0),
     }));
+    d.names.forEach(n=>{ if(n.hideKind==='flowers' || n.hideKind==='daisy') n.hideKind='gingham'; });
     d.wmPresets = d.wmPresets||[];
+    d.customEmojis = Array.isArray(d.customEmojis) ? d.customEmojis.filter(x=>x && x.id && x.text) : [];
     d.customStamps = Array.isArray(d.customStamps) ? d.customStamps.filter(x=>x && x.id && x.src) : [];
+    if(d.hidePrefs && (d.hidePrefs.kind==='flowers' || d.hidePrefs.kind==='daisy')) d.hidePrefs.kind='gingham';
     d.hidePrefs = {
       kind: d.hidePrefs?.kind || 'marker',
       color: d.hidePrefs?.color || '#fff176',
       variant: Number.isFinite(+d.hidePrefs?.variant) ? +d.hidePrefs.variant : 0,
     };
     return d;
-  }catch(e){ return { names:[], wmPresets:[], customStamps:[], hidePrefs:{ kind:'marker', color:'#fff176', variant:0 } }; }
+  }catch(e){ return { names:[], wmPresets:[], customStamps:[], customEmojis:[], hidePrefs:{ kind:'marker', color:'#fff176', variant:0 } }; }
 }
 function saveData(){
   try{
@@ -532,7 +569,21 @@ const COMMENT_FONTS = [
   {value:"'Kaisei Decol', serif", label:'やわらか明朝'},
   {value:"'Yomogi', cursive", label:'手書き風１'},
   {value:"'Hachi Maru Pop', cursive", label:'手書き風２（丸文字）'},
+  {value:"'Kiwi Maru', serif", label:'ころん丸文字'},
+  {value:"'Zen Maru Gothic', sans-serif", label:'やさしい丸ゴシック'},
+  {value:"'Klee One', cursive", label:'えんぴつ手書き'},
+  {value:"'Mochiy Pop One', sans-serif", label:'ぽってりポップ'},
+  {value:"'Yusei Magic', sans-serif", label:'マジックペン風'},
+  {value:"'DotGothic16', sans-serif", label:'ドット文字'},
 ];
+const DEFAULT_COMMENT_FONT = "'Yomogi', cursive";
+/* キャンバスに描く前にWebフォントを読み込んでおく（未読込だと別フォントで描かれるため） */
+function ensureFont(font, text){
+  try{
+    if(!document.fonts || !font) return;
+    document.fonts.load(`bold 32px ${font}`, text||'あいうアイウ漢字abc').then(()=>requestRender()).catch(()=>{});
+  }catch(e){}
+}
 const WM_FONTS = [
   {value:"'Zen Kaku Gothic New', sans-serif", label:'ゴシック'},
   {value:"'Kaisei Decol', serif", label:'明朝'},
@@ -584,7 +635,7 @@ function styleUsesColor(kind){
 function hideStyleLabel(kind){
   return ({
     box:'ベタ塗り', marker:'透けマーカー', watercolor:'水彩', gingham:'チェック布', flowers:'小花マステ',
-    daisy:'デイジー', stars:'星空マステ', 'tape-watercolor':'素材マステ（水彩）', 'tape-stars':'素材マステ（星空）', solid:'丸ペン'
+    daisy:'デイジー', stars:'星空マステ', 'tape-watercolor':'素材マステ（水彩）', 'tape-stars':'素材マステ（星空）', solid:'丸ペン', arrow:'矢印ペン'
   })[kind] || '透けマーカー';
 }
 function getNameHidePrefs(nameObj){
@@ -701,9 +752,7 @@ function openNameModal(id){
       <option value="marker">透けマーカー</option>
       <option value="watercolor">水彩</option>
       <option value="gingham">チェック布</option>
-      <option value="flowers">小花マステ</option>
-      <option value="daisy">デイジー</option>
-      <option value="stars">星空マステ（手描き）</option>
+                  <option value="stars">星空マステ（手描き）</option>
       <option value="tape-watercolor">素材マステ（水彩）</option>
       <option value="tape-stars">素材マステ（星空）</option>
       <option value="solid">丸ペン</option>
@@ -823,12 +872,13 @@ function normalizeStamp(st){
 }
 function migrateState(s){
   if(!s) return freshState();
-  if(s.ops) return { ops:s.ops, stamps:(s.stamps||[]).map(normalizeStamp), comments:s.comments||[] };
+  const withId = (o)=> (o.t==='erase' || o.id) ? o : { ...o, id:uid() };
+  if(s.ops) return { ops:s.ops.map(withId), stamps:(s.stamps||[]).map(normalizeStamp), comments:s.comments||[] };
   const ops = [];
   (s.boxes||[]).forEach(b=> ops.push({ t:'box', ...b }));
   (s.strokes||[]).forEach(st=> ops.push({ t:'stroke', ...st }));
   (s.eraser||[]).forEach(er=> ops.push({ t:'erase', ...er }));
-  return { ops, stamps: (s.stamps||[]).map(normalizeStamp), comments: s.comments||[] };
+  return { ops: ops.map(withId), stamps: (s.stamps||[]).map(normalizeStamp), comments: s.comments||[] };
 }
 
 /* ---------- 座標変換 ---------- */
@@ -943,10 +993,61 @@ function drawSingleTextureTape(ctx, img, points, width){
   ctx.drawImage(img, -ext, -width/2, len+ext*2, width);
   ctx.restore();
 }
+/* 透明度つきで描く：一度別キャンバスに描いてから、まとめて透かして重ねる（重なりがムラにならないように） */
+let opacityLayer = null;
 function drawDecorativeStroke(ctx,s){
+  const op = Number.isFinite(+s.opacity) ? Math.min(1, Math.max(.05, +s.opacity)) : 1;
+  if(op >= .999){ drawDecorativeStrokeRaw(ctx,s); return; }
+  const W = ctx.canvas.width, H = ctx.canvas.height;
+  if(!opacityLayer) opacityLayer = document.createElement('canvas');
+  if(opacityLayer.width!==W || opacityLayer.height!==H){ opacityLayer.width=W; opacityLayer.height=H; }
+  const l = opacityLayer.getContext('2d');
+  l.setTransform(1,0,0,1,0,0);
+  l.clearRect(0,0,W,H);
+  drawDecorativeStrokeRaw(l,s);
+  ctx.save();
+  ctx.globalAlpha = op;
+  ctx.drawImage(opacityLayer,0,0);
+  ctx.restore();
+}
+/* 矢印：線の終わりの向きに合わせて先端に三角をつける */
+function drawArrowStroke(ctx, points, width, color){
+  const tip = points[points.length-1];
+  let total = 0;
+  for(let i=1;i<points.length;i++) total += Math.hypot(points[i].x-points[i-1].x, points[i].y-points[i-1].y);
+  const lineW = Math.max(2, width*.36);
+  if(points.length<2 || total < 2){
+    ctx.fillStyle=color; ctx.beginPath(); ctx.arc(tip.x,tip.y,lineW/2,0,Math.PI*2); ctx.fill(); return;
+  }
+  const headLen = Math.min(width*1.15, total*.6);
+  const headHalf = Math.max(lineW*1.1, headLen*.55);
+  /* 先端からheadLenだけ戻った位置（＝矢じりの付け根）を探す */
+  let remain = headLen, base = points[0], cut = 0;
+  for(let i=points.length-1;i>0;i--){
+    const a=points[i-1], b=points[i], seg=Math.hypot(b.x-a.x,b.y-a.y);
+    if(seg>=remain){ const t=remain/seg; base={x:b.x+(a.x-b.x)*t, y:b.y+(a.y-b.y)*t}; cut=i; break; }
+    remain-=seg; cut=0;
+  }
+  const dx=tip.x-base.x, dy=tip.y-base.y, len=Math.hypot(dx,dy)||1;
+  const ux=dx/len, uy=dy/len, px=-uy, py=ux;
+  /* 軸（矢じりの付け根の少し先まで） */
+  const shaft = points.slice(0, Math.max(1,cut)).concat([{x:base.x+ux*headLen*.25, y:base.y+uy*headLen*.25}]);
+  ctx.strokeStyle=color; ctx.lineWidth=lineW; strokePath(ctx, shaft); ctx.stroke();
+  /* 矢じり */
+  ctx.fillStyle=color; ctx.strokeStyle=color; ctx.lineWidth=Math.max(1.5, lineW*.45); ctx.lineJoin='round';
+  ctx.beginPath();
+  ctx.moveTo(tip.x+ux*lineW*.2, tip.y+uy*lineW*.2);
+  ctx.lineTo(base.x+px*headHalf, base.y+py*headHalf);
+  ctx.lineTo(base.x-px*headHalf, base.y-py*headHalf);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+function drawDecorativeStrokeRaw(ctx,s){
   const points=s.points||[], width=Math.max(2,s.width||18), kind=s.kind||'marker', color=s.color||'#f1c6cf';
   if(!points.length) return;
   ctx.save(); ctx.lineCap='round'; ctx.lineJoin='round';
+  if(kind==='arrow'){
+    drawArrowStroke(ctx, points, width, color); ctx.restore(); return;
+  }
   if(kind==='marker'){
     ctx.globalAlpha=.42; ctx.globalCompositeOperation='multiply'; ctx.strokeStyle=color; ctx.lineWidth=width;
     strokePath(ctx,points); ctx.stroke(); ctx.restore(); return;
@@ -987,15 +1088,18 @@ function drawDecorativeStroke(ctx,s){
   const layer=document.createElement('canvas'); layer.width=ctx.canvas.width; layer.height=ctx.canvas.height;
   const l=layer.getContext('2d'); l.lineCap='round'; l.lineJoin='round'; l.strokeStyle='#fff'; l.lineWidth=width; strokePath(l,points); l.stroke();
   l.globalCompositeOperation='source-in';
-  l.fillStyle=kind==='stars'?'#355477':shadeColor(color,22); l.fillRect(0,0,layer.width,layer.height);
-  l.globalCompositeOperation='source-atop';
   if(kind==='gingham'){
-    const step=Math.max(8,width*.42); l.globalAlpha=.32; l.fillStyle='#ffffff';
+    /* 選んだ色で本物のギンガムチェックっぽく：白地＋縦横の色帯、交差部分は濃くなる */
+    l.fillStyle='#ffffff'; l.fillRect(0,0,layer.width,layer.height);
+    l.globalCompositeOperation='source-atop';
+    l.globalAlpha=.22; l.fillStyle=color; l.fillRect(0,0,layer.width,layer.height);
+    const step=Math.max(6,width*.3); l.globalAlpha=.5; l.fillStyle=color;
     for(let x=0;x<layer.width;x+=step*2) l.fillRect(x,0,step,layer.height);
     for(let y=0;y<layer.height;y+=step*2) l.fillRect(0,y,layer.width,step);
-    l.globalAlpha=.16; l.fillStyle=shadeColor(color,-28);
-    for(let x=step;x<layer.width;x+=step*2) l.fillRect(x,0,step,layer.height);
+    l.globalAlpha=1;
   } else {
+  l.fillStyle=kind==='stars'?'#355477':shadeColor(color,22); l.fillRect(0,0,layer.width,layer.height);
+  l.globalCompositeOperation='source-atop';
     const stamps=pointsAlong(points,Math.max(width*.72,18));
     stamps.forEach((p,i)=>{
       if(kind==='stars'){
@@ -1197,7 +1301,9 @@ if(previewPt){
   edCtx.restore();
 }
 /* 選択枠 */
-  if(selected){
+  if(selected && selected.type==='op'){
+    drawOpSelection(edCtx);
+  } else if(selected){
     let m = null;
     if(selected.type==='stamp'){
       const st = edState.stamps.find(s=>s.id===selected.id);
@@ -1255,7 +1361,7 @@ function setTool(t){
   document.querySelectorAll('.ed-subbar').forEach(s=> s.classList.remove('show'));
   if(SUBBARS[t]) document.getElementById(SUBBARS[t]).classList.add('show');
   const titles = {
-    move:'ドラッグで移動、スタンプ・コメントはタップで選択',
+    move:'タップで選択。線や隠しパーツも選んで動かせるよ',
     brush:'円がブラシの太さだよ。なぞる前に範囲を確認できるよ', mosaic:'円がぼかし・モザイクの太さだよ。なぞる前に範囲を確認できるよ',
     stamp:'タップした場所に名前文字を置くよ', comment:'タップした場所に文字を入れるよ',
     eraser:'円が消える範囲だよ。なぞって少しずつ修正できるよ',
@@ -1281,6 +1387,7 @@ function activateRepairPen(showNotice=true){
   colorEl.value = getRepairPenColor();
   /* 細かい名前ズレの補正に使いやすい太さ。後からスライダーで変更可能 */
   widthEl.value = '28';
+  setBrushOpacity(100);
   updateTapeVariantUi();
   requestRender();
   if(showNotice) toast('修正ペンに切り替えたよ');
@@ -1295,6 +1402,51 @@ document.getElementById('mosaicAmount').addEventListener('input', ()=>requestRen
 document.getElementById('mosaicWidth').addEventListener('input', ()=>requestRender());
 document.getElementById('eraserWidth').addEventListener('input', ()=>requestRender());
 updateTapeVariantUi();
+
+/* ---------- 定規モード・透明度（設定は覚えておく） ---------- */
+appData.editorPrefs = Object.assign({ brushRuler:false, mosaicRuler:false, brushOpacity:100 }, appData.editorPrefs||{});
+function updateRulerButtons(){
+  [['brushRulerBtn','brushRuler'],['mosaicRulerBtn','mosaicRuler']].forEach(([id,key])=>{
+    const b=document.getElementById(id); if(!b) return;
+    const on=!!appData.editorPrefs[key];
+    b.classList.toggle('on', on);
+    b.textContent = on ? '📏 定規（まっすぐ）' : '〰️ フリーハンド';
+  });
+}
+function toggleRuler(key){
+  appData.editorPrefs[key] = !appData.editorPrefs[key];
+  saveData(); updateRulerButtons();
+  toast(appData.editorPrefs[key] ? '定規モード：引いたところにまっすぐ線が入るよ' : 'フリーハンドに戻したよ');
+}
+document.getElementById('brushRulerBtn').addEventListener('click', ()=>toggleRuler('brushRuler'));
+document.getElementById('mosaicRulerBtn').addEventListener('click', ()=>toggleRuler('mosaicRuler'));
+function setBrushOpacity(v, save=true){
+  v = Math.min(100, Math.max(10, Math.round(+v||100)));
+  document.getElementById('brushOpacity').value = v;
+  document.getElementById('brushOpacityLabel').textContent = v+'%';
+  appData.editorPrefs.brushOpacity = v;
+  if(save) saveData();
+}
+document.getElementById('brushOpacity').addEventListener('input', e=>setBrushOpacity(e.target.value));
+setBrushOpacity(appData.editorPrefs.brushOpacity, false);
+updateRulerButtons();
+function isRulerOn(){
+  return tool==='brush' ? !!appData.editorPrefs.brushRuler : tool==='mosaic' ? !!appData.editorPrefs.mosaicRuler : false;
+}
+/* 定規モード：水平・垂直の近くなら吸い付かせる */
+function rulerEnd(a, b){
+  const dx=b.x-a.x, dy=b.y-a.y, len=Math.hypot(dx,dy);
+  if(len<1) return b;
+  const ang=Math.atan2(dy,dx)*180/Math.PI;
+  const snaps=[-180,-90,0,90,180];
+  for(const sa of snaps){
+    if(Math.abs(ang-sa)<=5){
+      const r=sa*Math.PI/180;
+      return { x:a.x+Math.cos(r)*len, y:a.y+Math.sin(r)*len };
+    }
+  }
+  return b;
+}
 
 /* ---------- デコスタンプ ---------- */
 const BUILTIN_STAMPS = [
@@ -1311,6 +1463,7 @@ function selectStampChoice(choice){ stampChoice=choice; renderStampChips(); toas
 function renderStampChips(){
   const wrap=document.getElementById('stampChips'); wrap.innerHTML='';
   const choices=[
+    ...appData.customEmojis.map(x=>({type:'text',key:'emoji-'+x.id,label:x.text,text:x.text,fontSize:52,color:'#3a3229'})),
     ...BUILTIN_STAMPS.map(x=>({type:'text',key:'builtin-'+x.id,label:x.label,text:x.text,fontSize:x.size,color:'#3a3229'})),
     ...appData.names.filter(n=>n.alias).map(n=>({type:'text',key:'name-'+n.id,label:n.alias,text:n.alias,fontSize:30,color:'#3a3229'})),
     ...appData.customStamps.map(x=>({type:'image',key:'img-'+x.id,label:x.name||'画像',src:x.src,ratio:x.ratio||1})),
@@ -1328,6 +1481,88 @@ function renderStampChips(){
     b.onclick=()=>selectStampChoice(ch); wrap.appendChild(b);
   });
 }
+/* よく使う絵文字の登録・並べ替え・削除 */
+function splitEmojis(str){
+  const t=(str||'').trim(); if(!t) return [];
+  /* スペース・読点区切りなら区切りごと、それ以外は絵文字1つずつに分ける */
+  if(/[\s、,]/.test(t)) return t.split(/[\s、,]+/).filter(Boolean);
+  if(typeof Intl!=='undefined' && Intl.Segmenter){
+    const segs=[...new Intl.Segmenter('ja',{granularity:'grapheme'}).segment(t)].map(x=>x.segment);
+    const allEmoji=segs.every(g=>/\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(g));
+    if(allEmoji) return segs;
+  }
+  return [t];
+}
+function openEmojiManager(){
+  const m=showModal(`
+    <h3>😊 よく使う絵文字</h3>
+    <label>追加したい絵文字（まとめて貼り付けOK）</label>
+    <div class="row-flex" style="align-items:center;">
+      <input type="text" id="emNew" placeholder="例）🥺💕🎀">
+      <button class="btn btn-primary" id="emAdd" style="flex:none;">追加</button>
+    </div>
+    <p class="small-note" style="line-height:1.7;">絵文字を続けて入れると1つずつ登録されるよ。文字も入れたいときはスペースで区切ってね（例：🎀 かわいい♡）</p>
+    <input type="text" id="emSearch" placeholder="検索..." style="margin-top:8px;">
+    <div id="emList" style="margin-top:8px;max-height:44vh;overflow:auto;"></div>
+    <div class="modal-actions"><button class="btn btn-primary" id="emClose">閉じる</button></div>
+  `);
+  const renderList=()=>{
+    const q=document.getElementById('emSearch').value.trim();
+    const wrap=document.getElementById('emList');
+    const list=appData.customEmojis.filter(x=>!q || x.text.includes(q));
+    if(!appData.customEmojis.length){ wrap.innerHTML='<p class="small-note">まだ登録がないよ。上から追加してね</p>'; return; }
+    if(!list.length){ wrap.innerHTML='<p class="small-note">検索に合う絵文字がないよ</p>'; return; }
+    wrap.innerHTML=list.map(x=>{
+      const i=appData.customEmojis.indexOf(x);
+      return `<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line);">
+        <span style="flex:1;font-size:1.5rem;word-break:break-all;">${escapeHtml(x.text)}</span>
+        <button class="icon-btn" data-em="up" data-id="${x.id}" ${i===0?'disabled':''} title="前へ">⬆️</button>
+        <button class="icon-btn" data-em="down" data-id="${x.id}" ${i===appData.customEmojis.length-1?'disabled':''} title="後ろへ">⬇️</button>
+        <button class="icon-btn" data-em="edit" data-id="${x.id}" title="編集">✏️</button>
+        <button class="icon-btn" data-em="del" data-id="${x.id}" title="削除">🗑️</button>
+      </div>`;
+    }).join('');
+  };
+  const afterChange=()=>{ saveData(); renderList(); if(tool==='stamp') renderStampChips(); };
+  document.getElementById('emAdd').onclick=()=>{
+    const input=document.getElementById('emNew');
+    const items=splitEmojis(input.value);
+    if(!items.length){ toast('絵文字を入れてね'); return; }
+    let added=0;
+    items.forEach(t=>{ if(!appData.customEmojis.some(x=>x.text===t)){ appData.customEmojis.push({id:uid(),text:t}); added++; } });
+    input.value='';
+    afterChange();
+    toast(added ? `${added}個登録したよ` : 'もう登録済みだったよ');
+  };
+  document.getElementById('emSearch').addEventListener('input', renderList);
+  document.getElementById('emList').addEventListener('click', async e=>{
+    const b=e.target.closest('[data-em]'); if(!b) return;
+    const id=b.dataset.id, list=appData.customEmojis, i=list.findIndex(x=>x.id===id);
+    if(i<0) return;
+    const act=b.dataset.em;
+    if(act==='up' && i>0){ [list[i-1],list[i]]=[list[i],list[i-1]]; afterChange(); }
+    else if(act==='down' && i<list.length-1){ [list[i+1],list[i]]=[list[i],list[i+1]]; afterChange(); }
+    else if(act==='edit'){
+      const row=b.parentElement;
+      row.innerHTML=`<input type="text" value="${escapeHtml(list[i].text)}" style="flex:1;font-size:1.2rem;"><button class="btn btn-primary" style="flex:none;padding:8px 12px;">OK</button>`;
+      const inp=row.querySelector('input'); inp.focus();
+      row.querySelector('button').onclick=()=>{
+        const v=inp.value.trim(); if(!v){ toast('空にはできないよ'); return; }
+        list[i].text=v; afterChange(); toast('変更したよ');
+      };
+    }
+    else if(act==='del'){
+      /* モーダルの中なので、行の中で確認する */
+      const row=b.parentElement;
+      row.innerHTML=`<span style="flex:1;font-size:.85rem;">「${escapeHtml(list[i].text)}」を削除する？</span><button class="btn btn-outline" data-x="no" style="flex:none;padding:7px 10px;">やめる</button><button class="btn btn-danger" data-x="yes" style="flex:none;padding:7px 10px;">削除</button>`;
+      row.querySelector('[data-x=no]').onclick=(ev)=>{ ev.stopPropagation(); renderList(); };
+      row.querySelector('[data-x=yes]').onclick=(ev)=>{ ev.stopPropagation(); appData.customEmojis=appData.customEmojis.filter(x=>x.id!==id); afterChange(); toast('削除したよ'); };
+    }
+  });
+  document.getElementById('emClose').onclick=()=>m.close();
+  renderList();
+}
+document.getElementById('stampEmojiManage').addEventListener('click', openEmojiManager);
 document.getElementById('stampCustom').addEventListener('click', ()=>{
   const current=stampChoice?.type==='text'?stampChoice.text:'';
   const m=showModal(`
@@ -1381,6 +1616,7 @@ function updateSelBar(){
   const bar = document.getElementById('selBar');
   if(!selected){ bar.classList.remove('show'); bar.innerHTML=''; return; }
   bar.classList.add('show');
+  if(selected.type==='op'){ renderOpSelBar(bar); return; }
   if(selected.type==='stamp'){
     const target=edState.stamps.find(s=>s.id===selected.id);
     bar.innerHTML = `
@@ -1476,7 +1712,7 @@ function openCommentModal(id, placeAt){
   const existing = id ? edState.comments.find(c=>c.id===id) : null;
   const defSize = Math.max(22, Math.round((baseImg?baseImg.naturalWidth:800)/22));
   const data = existing || {
-    id:uid(), text:'', fontSize: defSize, color:'#ff5a5a', font: COMMENT_FONTS[0].value,
+    id:uid(), text:'', fontSize: defSize, color:'#ff5a5a', font: DEFAULT_COMMENT_FONT,
     x: placeAt? placeAt.x : (baseImg.naturalWidth/2 - 100),
     y: placeAt? placeAt.y : (baseImg.naturalHeight/2),
   };
@@ -1493,12 +1729,25 @@ function openCommentModal(id, placeAt){
         </select>
       </div>
     </div>
+    <div id="cFontPreview" style="margin-top:8px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;font-size:1.25rem;font-weight:bold;background:var(--paper);line-height:1.4;word-break:break-all;"></div>
     <p class="small-note">大きさや位置は、保存したあと「✋移動/選択」でタップして調整できるよ</p>
     <div class="modal-actions">
       <button class="btn btn-outline" id="cCancel">キャンセル</button>
       <button class="btn btn-primary" id="cSave">保存</button>
     </div>
   `);
+  const updateFontPreview=()=>{
+    const pv=document.getElementById('cFontPreview'); if(!pv) return;
+    const f=document.getElementById('cFont').value;
+    const t=document.getElementById('cText').value.trim() || 'かわいいフォントだよ♡ ABC 123';
+    pv.style.fontFamily=f; pv.style.color=document.getElementById('cColor').value;
+    pv.textContent=t.split('\n')[0];
+    ensureFont(f, t);
+  };
+  document.getElementById('cFont').addEventListener('change', updateFontPreview);
+  document.getElementById('cText').addEventListener('input', updateFontPreview);
+  document.getElementById('cColor').addEventListener('input', updateFontPreview);
+  updateFontPreview();
   document.getElementById('cCancel').onclick=()=>m.close();
   document.getElementById('cSave').onclick=()=>{
     const text = document.getElementById('cText').value.trim();
@@ -1512,6 +1761,7 @@ function openCommentModal(id, placeAt){
     };
     const idx = edState.comments.findIndex(c=>c.id===newData.id);
     if(idx>=0) edState.comments[idx]=newData; else edState.comments.push(newData);
+    ensureFont(newData.font, newData.text);
     selected = { type:'comment', id:newData.id };
     setTool('move');
     updateSelBar(); requestRender(); scheduleProjectSave(); m.close();
@@ -1535,6 +1785,172 @@ function hitCommentAt(x,y){
     if(x>=m.x-pad && x<=m.x+m.w+pad && y>=m.y-pad && y<=m.y+m.h+pad) return edState.comments[i];
   }
   return null;
+}
+
+/* ---------- 線・隠しパーツの選択／移動／伸縮 ---------- */
+function getOpById(id){ return edState?.ops.find(o=>o.id===id && o.t!=='erase'); }
+function distToSeg(p,a,b){
+  const dx=b.x-a.x, dy=b.y-a.y, l2=dx*dx+dy*dy;
+  let t = l2 ? ((p.x-a.x)*dx+(p.y-a.y)*dy)/l2 : 0;
+  t=Math.max(0,Math.min(1,t));
+  return Math.hypot(p.x-(a.x+dx*t), p.y-(a.y+dy*t));
+}
+function opBounds(op){
+  if(op.t==='box') return { x:op.x, y:op.y, w:op.w, h:op.h };
+  const xs=op.points.map(p=>p.x), ys=op.points.map(p=>p.y);
+  const half=(op.width||18)/2;
+  const minX=Math.min(...xs)-half, minY=Math.min(...ys)-half;
+  return { x:minX, y:minY, w:Math.max(...xs)+half-minX, h:Math.max(...ys)+half-minY };
+}
+/* つまみの位置：手描き線は線の太さぶん外側に置いて、細い線でもつまみが重ならないように */
+function handleBounds(op){
+  if(op.t==='box') return {x0:op.x, y0:op.y, x1:op.x+op.w, y1:op.y+op.h};
+  const b=pointsBounds(op.points), half=(op.width||18)/2;
+  return { x0:b.x0-half, y0:b.y0-half, x1:b.x1+half, y1:b.y1+half };
+}
+function pointsBounds(points){
+  const xs=points.map(p=>p.x), ys=points.map(p=>p.y);
+  return { x0:Math.min(...xs), y0:Math.min(...ys), x1:Math.max(...xs), y1:Math.max(...ys) };
+}
+function hitOpBody(op, ip){
+  const pad=10/view.scale;
+  if(op.t==='box') return ip.x>=op.x-pad && ip.x<=op.x+op.w+pad && ip.y>=op.y-pad && ip.y<=op.y+op.h+pad;
+  const pts=op.points||[]; const r=(op.width||18)/2+pad;
+  if(pts.length===1) return Math.hypot(ip.x-pts[0].x, ip.y-pts[0].y)<=r;
+  for(let i=1;i<pts.length;i++){ if(distToSeg(ip,pts[i-1],pts[i])<=r) return true; }
+  return false;
+}
+function hitOpAt(ip){
+  for(let i=edState.ops.length-1;i>=0;i--){
+    const op=edState.ops[i];
+    if(op.t==='erase' || !op.id) continue;
+    if(hitOpBody(op, ip)) return op;
+  }
+  return null;
+}
+/* つまみ：2点の線は両端、それ以外（手描き線・ベタ塗り）は四隅 */
+function opHandles(op){
+  if(op.t==='stroke' && op.points.length===2){
+    return [ {key:'p0', x:op.points[0].x, y:op.points[0].y}, {key:'p1', x:op.points[1].x, y:op.points[1].y} ];
+  }
+  const b = handleBounds(op);
+  if(op.t==='stroke' && op.points.length<2) return [];
+  return [ {key:'tl',x:b.x0,y:b.y0}, {key:'tr',x:b.x1,y:b.y0}, {key:'bl',x:b.x0,y:b.y1}, {key:'br',x:b.x1,y:b.y1} ];
+}
+function hitOpHandle(op, ip){
+  const r=20/view.scale;
+  return opHandles(op).find(h=>Math.hypot(ip.x-h.x, ip.y-h.y)<=r) || null;
+}
+function drawOpSelection(ctx){
+  const op=getOpById(selected.id); if(!op) return;
+  const b=opBounds(op); const pad=4/view.scale;
+  ctx.save();
+  ctx.strokeStyle='#e8776a'; ctx.lineWidth=2/view.scale;
+  ctx.setLineDash([8/view.scale,5/view.scale]);
+  ctx.strokeRect(b.x-pad,b.y-pad,b.w+pad*2,b.h+pad*2);
+  ctx.setLineDash([]);
+  opHandles(op).forEach(h=>{
+    ctx.beginPath(); ctx.arc(h.x,h.y,9/view.scale,0,Math.PI*2);
+    ctx.fillStyle='#ffffff'; ctx.fill();
+    ctx.lineWidth=3/view.scale; ctx.strokeStyle='#e8776a'; ctx.stroke();
+  });
+  ctx.restore();
+}
+let rebuildQueued=false;
+function requestRebuild(){
+  if(rebuildQueued) return;
+  rebuildQueued=true;
+  requestAnimationFrame(()=>{ rebuildQueued=false; rebuildOverlay(); render(); });
+}
+let opDrag = null; /* {mode:'move'|'handle', key, orig, start, check} */
+function applyOpDrag(ip){
+  const op=getOpById(selected?.id); if(!op || !opDrag) return;
+  const o=opDrag.orig;
+  if(opDrag.mode==='move'){
+    const dx=ip.x-opDrag.start.x, dy=ip.y-opDrag.start.y;
+    if(op.t==='box'){ op.x=o.x+dx; op.y=o.y+dy; }
+    else op.points=o.points.map(p=>({x:p.x+dx, y:p.y+dy}));
+    return;
+  }
+  const key=opDrag.key;
+  if(key==='p0' || key==='p1'){
+    const idx = key==='p0' ? 0 : 1;
+    const other = o.points[1-idx];
+    let np = { x:ip.x, y:ip.y };
+    np = rulerEnd(other, np);
+    op.points = o.points.map((p,i)=> i===idx ? np : {...p});
+    return;
+  }
+  /* 四隅：反対側の角を固定して伸び縮み */
+  const b0 = handleBounds(o);
+  const fx = key.includes('l') ? b0.x1 : b0.x0;
+  const fy = key.includes('t') ? b0.y1 : b0.y0;
+  const cx = key.includes('l') ? b0.x0 : b0.x1;
+  const cy = key.includes('t') ? b0.y0 : b0.y1;
+  const minS = (o.t==='box' ? 8 : 8+(o.width||18)) / view.scale;
+  let nx = ip.x, ny = ip.y;
+  /* 反転しないように */
+  if(key.includes('l')) nx=Math.min(nx, fx-minS); else nx=Math.max(nx, fx+minS);
+  if(key.includes('t')) ny=Math.min(ny, fy-minS); else ny=Math.max(ny, fy+minS);
+  if(o.t==='box'){
+    op.x=Math.min(fx,nx); op.y=Math.min(fy,ny); op.w=Math.abs(nx-fx); op.h=Math.abs(ny-fy);
+    return;
+  }
+  const sx = Math.abs(cx-fx)>0.5 ? (nx-fx)/(cx-fx) : 1;
+  const sy = Math.abs(cy-fy)>0.5 ? (ny-fy)/(cy-fy) : 1;
+  op.points = o.points.map(p=>({ x:fx+(p.x-fx)*sx, y:fy+(p.y-fy)*sy }));
+}
+function renderOpSelBar(bar){
+  const op=getOpById(selected.id);
+  if(!op){ selected=null; bar.classList.remove('show'); bar.innerHTML=''; return; }
+  const isBox = op.t==='box';
+  const twoPt = op.t==='stroke' && op.points.length===2;
+  bar.innerHTML = `
+    <span class="small-note" style="color:#cfc7ba;flex:none;">${isBox?'🟪 隠しパーツ選択中':'🖍️ 線を選択中'}</span>
+    <span class="small-note" style="color:#cfc7ba;flex:none;">${twoPt?'両端の○で伸ばせるよ':'四隅の○で伸ばせるよ'}</span>
+    <button class="chip" id="opThinner">${isBox?'🔽 小さく':'➖ 細く'}</button>
+    <button class="chip" id="opThicker">${isBox?'🔼 大きく':'➕ 太く'}</button>
+    ${isBox?'':'<label>透明度</label><input type="range" id="opOpacity" min="10" max="100" value="'+Math.round((Number.isFinite(+op.opacity)?+op.opacity:1)*100)+'">'}
+    <button class="chip" id="opDuplicate">⧉ 複製</button>
+    <button class="chip" id="opDelete" style="background:#a5504a;border-color:#a5504a;">🗑️ 削除</button>
+  `;
+  const resizeOp=(f)=>{
+    const t=getOpById(selected.id); if(!t) return;
+    checkpoint();
+    if(t.t==='box'){
+      const cx=t.x+t.w/2, cy=t.y+t.h/2;
+      t.w=Math.max(6,t.w*f); t.h=Math.max(6,t.h*f); t.x=cx-t.w/2; t.y=cy-t.h/2;
+    } else t.width=Math.min(600, Math.max(2, (t.width||18)*f));
+    rebuildOverlay(); requestRender(); scheduleProjectSave();
+  };
+  document.getElementById('opThinner').onclick=()=>resizeOp(1/1.15);
+  document.getElementById('opThicker').onclick=()=>resizeOp(1.15);
+  const opEl=document.getElementById('opOpacity');
+  if(opEl){
+    let checked=false;
+    opEl.oninput=()=>{
+      const t=getOpById(selected.id); if(!t) return;
+      if(!checked){ checkpoint(); checked=true; }
+      t.opacity=(+opEl.value)/100; requestRebuild(); scheduleProjectSave();
+    };
+    opEl.onchange=()=>{ checked=false; };
+  }
+  document.getElementById('opDuplicate').onclick=()=>{
+    const t=getOpById(selected.id); if(!t) return;
+    checkpoint();
+    const off=24/view.scale;
+    const cp=clone(t); cp.id=uid();
+    if(cp.t==='box'){ cp.x+=off; cp.y+=off; } else cp.points=cp.points.map(p=>({x:p.x+off,y:p.y+off}));
+    edState.ops.push(cp);
+    selected={type:'op', id:cp.id};
+    rebuildOverlay(); updateSelBar(); requestRender(); scheduleProjectSave(); toast('複製したよ');
+  };
+  document.getElementById('opDelete').onclick=()=>{
+    checkpoint();
+    edState.ops=edState.ops.filter(o=>o.id!==selected.id);
+    selected=null; updateSelBar(); rebuildOverlay(); requestRender(); scheduleProjectSave();
+    toast('削除したよ');
+  };
 }
 
 /* ---------- ポインター操作 ---------- */
@@ -1565,6 +1981,7 @@ edCanvas.addEventListener('pointerdown', (e)=>{
     /* ピンチ開始：描き途中は取り消す */
     cancelActiveStroke();
     dragTarget = null; panStart = null;
+    if(opDrag){ if(opDrag.check) scheduleProjectSave(); opDrag=null; }
     const pts = [...pointers.values()];
     pinchStart = {
       dist: Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y),
@@ -1579,8 +1996,17 @@ edCanvas.addEventListener('pointerdown', (e)=>{
   const ip = screenToImg(sp.x, sp.y);
 
   if(tool==='move'){
+    /* 選択中の線・隠しパーツのつまみ／本体を優先 */
+    const selOp = selected?.type==='op' ? getOpById(selected.id) : null;
+    if(selOp){
+      const h = hitOpHandle(selOp, ip);
+      if(h){ opDrag={ mode:'handle', key:h.key, orig:clone(selOp), start:ip }; return; }
+    }
     const st = hitStamp(ip.x, ip.y);
     const cm = st? null : hitCommentAt(ip.x, ip.y);
+    if(!st && !cm && selOp && hitOpBody(selOp, ip)){
+      opDrag={ mode:'move', orig:clone(selOp), start:ip }; return;
+    }
     if(st){
       selected = { type:'stamp', id:st.id };
       dragTarget = { type:'stamp', id:st.id, dx: ip.x-st.x, dy: ip.y-st.y, moved:false };
@@ -1590,8 +2016,8 @@ edCanvas.addEventListener('pointerdown', (e)=>{
       dragTarget = { type:'comment', id:cm.id, dx: ip.x-cm.x, dy: ip.y-cm.y, moved:false };
       updateSelBar(); requestRender();
     } else {
-      if(selected){ selected=null; updateSelBar(); requestRender(); }
-      panStart = { x:sp.x, y:sp.y, tx:view.tx, ty:view.ty };
+      /* ドラッグなら画面移動、動かさずに離したら「タップ」として線などを選択 */
+      panStart = { x:sp.x, y:sp.y, tx:view.tx, ty:view.ty, ip, moved:false };
     }
     return;
   }
@@ -1600,7 +2026,10 @@ edCanvas.addEventListener('pointerdown', (e)=>{
     const widthPx = tool==='brush' ? +document.getElementById('brushWidth').value : +document.getElementById('mosaicWidth').value;
     drawPreviewPt = ip;
     activeStroke = {
+      id: uid(),
       kind,
+      ruler: isRulerOn(),
+      opacity: tool==='brush' ? (+document.getElementById('brushOpacity').value||100)/100 : 1,
       color: document.getElementById('brushColor').value,
       width: widthPx / view.scale, /* 画面上の太さ→画像座標 */
       amount: +document.getElementById('mosaicAmount').value,
@@ -1667,7 +2096,17 @@ edCanvas.addEventListener('pointermove', (e)=>{
   const sp = holderPos(e);
   const ip = screenToImg(sp.x, sp.y);
 
+  if(opDrag){
+    if(!opDrag.check){
+      if(Math.hypot(ip.x-opDrag.start.x, ip.y-opDrag.start.y) < 2/view.scale) return;
+      opDrag.check=true; checkpoint();
+    }
+    applyOpDrag(ip);
+    requestRebuild();
+    return;
+  }
   if(panStart){
+    if(Math.hypot(sp.x-panStart.x, sp.y-panStart.y) > 6) panStart.moved = true;
     view.tx = panStart.tx + (sp.x - panStart.x);
     view.ty = panStart.ty + (sp.y - panStart.y);
     requestRender();
@@ -1684,6 +2123,13 @@ edCanvas.addEventListener('pointermove', (e)=>{
       if(c){ c.x = ip.x - dragTarget.dx; c.y = ip.y - dragTarget.dy; }
     }
     requestRender();
+    return;
+  }
+  if(activeStroke && !activeStroke.erase && activeStroke.ruler){
+    drawPreviewPt = ip;
+    activeStroke.points = [ activeStroke.points[0], rulerEnd(activeStroke.points[0], ip) ];
+    strokeDirty = true;
+    drawScratch();
     return;
   }
   if(activeStroke && !activeStroke.erase){
@@ -1717,6 +2163,7 @@ function endPointer(e){
       if(activeStroke.points.length>0){
         checkpoint();
         const op = { t:'stroke', ...activeStroke };
+        delete op.ruler;
         edState.ops.push(op);
         applyOp(overlayCtx, op); /* 末尾に追加＝直接描くだけでOK */
       }
@@ -1729,6 +2176,15 @@ function endPointer(e){
       edState.ops.push({ t:'erase', width:activeStroke.width, points:activeStroke.points });
       activeStroke = null; lastEraserPt = null;
       requestRender(); scheduleProjectSave();
+    }
+    if(opDrag){
+      if(opDrag.check){ rebuildOverlay(); requestRender(); scheduleProjectSave(); }
+      opDrag = null;
+    }
+    if(panStart && !panStart.moved && tool==='move' && edState){
+      const hit = hitOpAt(panStart.ip);
+      selected = hit ? { type:'op', id:hit.id } : null;
+      updateSelBar(); requestRender();
     }
     panStart = null; dragTarget = null;
   }
@@ -1748,7 +2204,7 @@ document.addEventListener('visibilitychange', ()=>{
       edState.ops.push({ t:'erase', width:activeStroke.width, points:activeStroke.points });
       activeStroke=null; lastEraserPt=null;
     }
-    panStart=null; dragTarget=null;
+    panStart=null; dragTarget=null; opDrag=null;
     requestRender();
   }
 });
@@ -1806,7 +2262,52 @@ function applyEraserSegment(a, b, w){
 
 /* ---------- OCR：自動で名前を隠す ---------- */
 function normalizeOcrText(s){
-  return (s||'').replace(/\s/g,'').toLowerCase();
+  /* 全角英数→半角などをそろえてから比べる */
+  return (s||'').normalize('NFKC').replace(/\s/g,'').toLowerCase();
+}
+/* 1文字違いまで許すための距離 */
+function editDistance(a,b){
+  const m=a.length, n=b.length;
+  if(Math.abs(m-n)>1) return 99;
+  let prev=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){
+    const cur=[i];
+    for(let j=1;j<=n;j++) cur[j]=Math.min(prev[j]+1, cur[j-1]+1, prev[j-1]+(a[i-1]===b[j-1]?0:1));
+    prev=cur;
+  }
+  return prev[n];
+}
+/* 読み取り前の下ごしらえ：小さい画像は拡大、白黒をくっきり、暗い画面は反転 */
+function prepareOcrCanvas(img){
+  const W=img.naturalWidth, H=img.naturalHeight;
+  const scale = W<900 ? 2 : (W<1500 ? 1.5 : 1);
+  const c=document.createElement('canvas');
+  c.width=Math.round(W*scale); c.height=Math.round(H*scale);
+  const x=c.getContext('2d');
+  x.imageSmoothingEnabled=true; x.imageSmoothingQuality='high';
+  x.drawImage(img,0,0,c.width,c.height);
+  try{
+    const id=x.getImageData(0,0,c.width,c.height), d=id.data;
+    const hist=new Uint32Array(256); const n=d.length/4;
+    for(let i=0;i<d.length;i+=4){
+      const g=(d[i]*299+d[i+1]*587+d[i+2]*114)/1000|0;
+      d[i]=g; hist[g]++;
+    }
+    /* 明るさの2%〜98%を0〜255に広げる */
+    let acc=0, lo=0, hi=255, med=128, gotMed=false;
+    for(let v=0;v<256;v++){ acc+=hist[v]; if(acc<n*.02) lo=v; if(!gotMed && acc>=n*.5){ med=v; gotMed=true; } if(acc<=n*.98) hi=v; }
+    if(hi-lo<20){ lo=0; hi=255; }
+    const invert = med<110;
+    const lut=new Uint8ClampedArray(256);
+    for(let v=0;v<256;v++){
+      let t=(v-lo)/(hi-lo); t=Math.max(0,Math.min(1,t));
+      let o=t*255; if(invert) o=255-o;
+      lut[v]=o;
+    }
+    for(let i=0;i<d.length;i+=4){ const g=lut[d[i]]; d[i]=g; d[i+1]=g; d[i+2]=g; }
+    x.putImageData(id,0,0);
+  }catch(e){ console.warn('ocr preprocess skipped', e); }
+  return { canvas:c, scale };
 }
 function makeAutoHideOp(bbox, nameObj){
   const prefs = getNameHidePrefs(nameObj);
@@ -1861,7 +2362,7 @@ function findNameMatches(data, names){
   collectOcrLines(data).forEach(line=>{
     let i=0;
     while(i<line.length){
-      let best=null, combined='';
+      let best=null, fuzzy=null, combined='';
       for(let j=i;j<line.length && j<i+Math.max(8,maxChars+3);j++){
         if(j>i){
           const a=line[j-1].bbox,b=line[j].bbox;
@@ -1871,6 +2372,11 @@ function findNameMatches(data, names){
         combined+=normalizeOcrText(line[j].text);
         const exact=defs.find(d=>combined===d.norm);
         if(exact){ best={def:exact,end:j,words:line.slice(i,j+1),exact:true}; break; }
+        /* 3文字以上の名前は、1文字の読み間違いまで「この名前かも」として拾う */
+        if(!fuzzy){
+          const near=defs.find(d=>d.norm.length>=3 && editDistance(combined,d.norm)<=1);
+          if(near) fuzzy={def:near,end:j,words:line.slice(i,j+1),exact:false};
+        }
         if(combined.length>maxChars+3) break;
       }
       if(!best){
@@ -1878,6 +2384,7 @@ function findNameMatches(data, names){
         const direct=defs.find(d=>d.norm.length===1 ? one===d.norm : one.includes(d.norm));
         if(direct) best={def:direct,end:i,words:[line[i]],exact:false};
       }
+      if(!best && fuzzy) best=fuzzy;
       if(best){
         results.push({ name:best.def.item, bbox:unionWordBoxes(best.words) });
         i=best.end+1;
@@ -1911,12 +2418,14 @@ async function runAutoDetect(){
         }
       }
     });
-    const src = document.createElement('canvas');
-    src.width = baseImg.naturalWidth; src.height = baseImg.naturalHeight;
-    src.getContext('2d').drawImage(baseImg,0,0);
-    const { data } = await worker.recognize(src);
+    const prep = prepareOcrCanvas(baseImg);
+    const { data } = await worker.recognize(prep.canvas);
     await worker.terminate();
-    const matches = findNameMatches(data, activeNames);
+    /* 拡大して読んだ分、座標を元の大きさに戻す */
+    const matches = findNameMatches(data, activeNames).map(m=>({
+      ...m,
+      bbox:{ x0:m.bbox.x0/prep.scale, y0:m.bbox.y0/prep.scale, x1:m.bbox.x1/prep.scale, y1:m.bbox.y1/prep.scale },
+    }));
     checkpoint();
     matches.forEach(({name:matched,bbox})=>{
       edState.ops.push(makeAutoHideOp(bbox, matched));
@@ -1958,6 +2467,7 @@ async function openEditor(dataUrl, restoredState){
   fitView();
   rebuildOverlay();
   setTool('move');
+  edState.comments.forEach(c=>ensureFont(c.font, c.text));
   requestRender();
   if(!restoredState){
     await runAutoDetect();
@@ -2160,6 +2670,10 @@ function layerCardHtml(l, idx){
 
     <div data-show-if="logo" style="display:${isLogo?'block':'none'};">
       <label>ロゴ画像</label>
+      <div class="seg" style="flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+        <button type="button" class="mini-btn" data-act="pickWmImg">🖼️ マイ透かし画像から選ぶ</button>
+        ${l.logoDataUrl && !l.logoId ? '<button type="button" class="mini-btn" data-act="registerWmImg">💾 この画像をマイ透かし画像に登録</button>' : ''}
+      </div>
       <input type="file" data-field="logoFile" accept="image/*">
       <label>ロゴの大きさ</label>
       <input type="range" data-field="logoScale" min="5" max="60" value="${l.logoScale}">
@@ -2259,14 +2773,13 @@ document.getElementById('wmLayersContainer').addEventListener('change', (e)=>{
     const l = getLayerById(card.dataset.layerId);
     const file = e.target.files[0];
     if(!file || !l) return;
-    const reader = new FileReader();
-    reader.onload = (ev)=>{
-      l.logoDataUrl = ev.target.result;
-      const img = new Image();
-      img.onload = ()=>{ l.logoImg = img; drawWmScene(); };
-      img.src = ev.target.result;
-    };
-    reader.readAsDataURL(file);
+    fileToSmallDataUrl(file, 1200).then(src=>{
+      l.logoDataUrl = src; l.logoId = null;
+      if(!l.types.includes('logo')) l.types.push('logo');
+      setLayerLogo(l, src);
+      renderWmLayerCards();
+      toast('ロゴを読み込んだよ。「マイ透かし画像に登録」しておくと次からタップで呼び出せるよ');
+    }).catch(()=>toast('画像を読み込めなかったよ'));
   }
 });
 document.getElementById('wmLayersContainer').addEventListener('click', (e)=>{
@@ -2277,6 +2790,15 @@ document.getElementById('wmLayersContainer').addEventListener('click', (e)=>{
     wmLayers = wmLayers.filter(x=>x.id!==card.dataset.layerId);
     if(wmSelectedLayerId===card.dataset.layerId) wmSelectedLayerId=null;
     renderWmLayerCards(); drawWmScene();
+    return;
+  }
+  if(e.target.dataset.act==='pickWmImg' && l){ openWmImgPicker(l.id); return; }
+  if(e.target.dataset.act==='registerWmImg' && l){
+    if(!l.logoDataUrl) return;
+    addWmImage(l.logoDataUrl, 'ロゴ '+new Date().toLocaleDateString('ja-JP')).then(item=>{
+      if(!item) return;
+      l.logoId=item.id; renderWmLayerCards(); renderWmImgGrid(); toast('マイ透かし画像に登録したよ');
+    });
     return;
   }
   if(e.target.dataset.act==='angleQuick' && l){
@@ -2488,13 +3010,14 @@ function renderPresetList(){
 function applyPreset(id){
   const p = appData.wmPresets.find(x=>x.id===id);
   if(!p) return;
-  wmLayers = clone(p.layers).map(l=>{ l.logoImg=null; normalizeWmLayerPosition(l); return l; });
-  wmLayers.forEach(l=>{
-    if(l.logoDataUrl){
-      const img = new Image();
-      img.onload = ()=>{ l.logoImg = img; drawWmScene(); };
-      img.src = l.logoDataUrl;
+  wmLayers = clone(p.layers).map(l=>{ l.logoImg=null; l.id=uid(); normalizeWmLayerPosition(l); return l; });
+  wmLayers.forEach(async l=>{
+    if(l.logoId){
+      const item = await getWmImage(l.logoId);
+      if(item){ l.logoDataUrl=item.src; setLayerLogo(l, item.src); return; }
+      if(!l.logoDataUrl) toast('このプリセットのロゴ画像が見つからなかったよ（削除されたかも）');
     }
+    if(l.logoDataUrl) setLayerLogo(l, l.logoDataUrl);
   });
   if(wmLayers.length===0) wmLayers=[defaultLayer('tile')];
   renderWmLayerCards();
@@ -2512,18 +3035,239 @@ document.getElementById('btnSavePreset').addEventListener('click', ()=>{
     </div>
   `);
   document.getElementById('pCancel').onclick=()=>m.close();
-  document.getElementById('pSave').onclick=()=>{
+  document.getElementById('pSave').onclick=async ()=>{
     const name = document.getElementById('pName').value.trim();
     if(!name){ toast('名前を入力してね'); return; }
-    const layersToSave = clone(wmLayers).map(l=>{ delete l.logoImg; return l; });
+    /* ロゴ画像はプリセットに直接入れず「マイ透かし画像」に置いて、番号だけ持たせる（容量オーバー対策） */
+    for(const l of wmLayers){
+      if(l.logoDataUrl && !l.logoId){
+        const item = await addWmImage(l.logoDataUrl, name);
+        if(!item){ toast('ロゴ画像を保存できなかったよ'); return; }
+        l.logoId = item.id;
+      }
+    }
+    const layersToSave = clone(wmLayers.map(l=>({ ...l, logoImg:undefined }))).map(l=>{ delete l.logoImg; if(l.logoId) delete l.logoDataUrl; return l; });
     appData.wmPresets.push({ id:uid(), name, layers: layersToSave });
-    saveData(); renderPresetList(); m.close();
+    if(!saveData()){ appData.wmPresets.pop(); return; }
+    renderPresetList(); renderWmImgGrid(); renderWmLayerCards(); m.close();
     toast('プリセットを保存したよ');
   };
 });
 renderPresetList();
 
+/* ==================== マイ透かし画像（IndexedDBに保存） ==================== */
+function openWmImgDb(){
+  return new Promise((resolve,reject)=>{
+    const req = indexedDB.open('naishoWmImages_v1', 1);
+    req.onupgradeneeded = ()=>{ req.result.createObjectStore('images', { keyPath:'id' }); };
+    req.onsuccess = ()=>resolve(req.result);
+    req.onerror = ()=>reject(req.error);
+  });
+}
+async function wmImgTx(mode, fn){
+  const db = await openWmImgDb();
+  return await new Promise((resolve,reject)=>{
+    const tx = db.transaction('images', mode);
+    const store = tx.objectStore('images');
+    let result;
+    const r = fn(store);
+    if(r) r.onsuccess = ()=>{ result = r.result; };
+    tx.oncomplete = ()=>resolve(result);
+    tx.onerror = ()=>reject(tx.error);
+    tx.onabort = ()=>reject(tx.error);
+  });
+}
+let wmImagesCache = [];
+async function loadWmImages(){
+  try{
+    const list = await wmImgTx('readonly', st=>st.getAll());
+    wmImagesCache = (list||[]).sort((a,b)=>(a.order??a.createdAt)-(b.order??b.createdAt));
+  }catch(e){ console.warn(e); wmImagesCache = []; }
+  return wmImagesCache;
+}
+async function getWmImage(id){
+  try{ return await wmImgTx('readonly', st=>st.get(id)); }catch(e){ return null; }
+}
+async function putWmImage(item){
+  try{ await wmImgTx('readwrite', st=>st.put(item)); return true; }
+  catch(e){ console.warn(e); toast('保存できなかったよ（端末の空き容量を確認してね）'); return false; }
+}
+async function addWmImage(src, name){
+  const img = await loadImage(src).catch(()=>null);
+  const item = { id:uid(), name:name||'透かし画像', src, ratio: img ? img.naturalWidth/img.naturalHeight : 1, createdAt:Date.now(), order:Date.now() };
+  if(!(await putWmImage(item))) return null;
+  await loadWmImages();
+  return item;
+}
+async function deleteWmImage(id){
+  try{ await wmImgTx('readwrite', st=>st.delete(id)); }catch(e){ toast('削除できなかったよ'); }
+  await loadWmImages();
+}
+function loadImage(src){
+  return new Promise((resolve,reject)=>{ const i=new Image(); i.onload=()=>resolve(i); i.onerror=reject; i.src=src; });
+}
+/* 大きい画像は長い辺をmaxpxに縮めてPNGに（透過を保つ） */
+async function fileToSmallDataUrl(file, max){
+  const src = await new Promise((resolve,reject)=>{ const r=new FileReader(); r.onload=()=>resolve(r.result); r.onerror=reject; r.readAsDataURL(file); });
+  const img = await loadImage(src);
+  const sc = Math.min(1, max/Math.max(img.naturalWidth, img.naturalHeight));
+  if(sc>=1 && src.length<1500000) return src;
+  const c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(img.naturalWidth*sc)); c.height=Math.max(1,Math.round(img.naturalHeight*sc));
+  const x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(img,0,0,c.width,c.height);
+  return c.toDataURL('image/png');
+}
+function setLayerLogo(l, src){
+  const img = new Image();
+  img.onload = ()=>{ l.logoImg = img; drawWmScene(); };
+  img.src = src;
+}
+/* 透かしを入れる先のレイヤー：選択中 → ロゴありのレイヤー → 1枚目 */
+function wmTargetLayer(){
+  return getLayerById(wmSelectedLayerId) || wmLayers.find(l=>l.types.includes('logo')) || wmLayers[0];
+}
+function applyWmImage(item, layerId){
+  if(!wmLayers.length) wmLayers.push(defaultLayer('single'));
+  const l = (layerId && getLayerById(layerId)) || wmTargetLayer();
+  if(!l.types.includes('logo')) l.types.push('logo');
+  /* まだ初期文字のままなら、文字はオフにしてロゴだけにする */
+  if(l.text==='@your_name') l.types = l.types.filter(t=>t!=='text');
+  l.logoDataUrl = item.src; l.logoId = item.id;
+  setLayerLogo(l, item.src);
+  renderWmLayerCards(); renderWmImgGrid();
+  toast(wmImg ? `「${item.name}」を透かしに入れたよ` : `「${item.name}」をセットしたよ。画像を選ぶと透かしが入るよ`);
+}
+function renderWmImgGrid(){
+  const grid = document.getElementById('wmImgGrid');
+  const empty = document.getElementById('wmImgEmpty');
+  const q = document.getElementById('wmImgSearch').value.trim().toLowerCase();
+  const list = wmImagesCache.filter(x=>!q || (x.name||'').toLowerCase().includes(q));
+  const usedIds = new Set(wmLayers.map(l=>l.logoId).filter(Boolean));
+  if(!wmImagesCache.length){ grid.innerHTML=''; empty.style.display='block'; empty.textContent='まだ登録がないよ。「＋ 登録」から画像を選んでね'; return; }
+  if(!list.length){ grid.innerHTML=''; empty.style.display='block'; empty.textContent='検索に合う画像がないよ'; return; }
+  empty.style.display='none';
+  grid.innerHTML = list.map(x=>`
+    <div class="wm-img-item ${usedIds.has(x.id)?'on':''}">
+      <button class="wm-img-thumb" data-wi="use" data-id="${x.id}" title="タップで透かしに入れる"><img src="${x.src}" alt=""></button>
+      <div class="wm-img-name">${escapeHtml(x.name)}</div>
+      <div class="wm-img-acts">
+        <button class="icon-btn" data-wi="rename" data-id="${x.id}" title="名前を変える">✏️</button>
+        <button class="icon-btn" data-wi="del" data-id="${x.id}" title="削除">🗑️</button>
+      </div>
+    </div>`).join('');
+}
+document.getElementById('wmImgSearch').addEventListener('input', renderWmImgGrid);
+document.getElementById('btnWmImgAdd').addEventListener('click', ()=>document.getElementById('wmImgFile').click());
+document.getElementById('wmImgFile').addEventListener('change', async e=>{
+  const file = e.target.files?.[0]; e.target.value=''; if(!file) return;
+  if(!file.type.startsWith('image/')){ toast('画像ファイルを選んでね'); return; }
+  try{
+    const src = await fileToSmallDataUrl(file, 1200);
+    const item = await addWmImage(src, (file.name||'透かし画像').replace(/\.[^.]+$/,''));
+    if(item){ renderWmImgGrid(); toast('マイ透かし画像に登録したよ。タップで透かしに入るよ'); }
+  }catch(err){ toast('画像を読み込めなかったよ'); }
+});
+document.getElementById('wmImgGrid').addEventListener('click', async e=>{
+  const b = e.target.closest('[data-wi]'); if(!b) return;
+  const item = wmImagesCache.find(x=>x.id===b.dataset.id); if(!item) return;
+  const act = b.dataset.wi;
+  if(act==='use') applyWmImage(item);
+  else if(act==='rename'){
+    const m = showModal(`
+      <h3>名前を変える</h3>
+      <input type="text" id="wiName" value="${escapeHtml(item.name)}">
+      <div class="modal-actions">
+        <button class="btn btn-outline" id="wiCancel">キャンセル</button>
+        <button class="btn btn-primary" id="wiOk">保存</button>
+      </div>`);
+    document.getElementById('wiCancel').onclick=()=>m.close();
+    document.getElementById('wiOk').onclick=async ()=>{
+      const v=document.getElementById('wiName').value.trim(); if(!v){ toast('名前を入力してね'); return; }
+      item.name=v; await putWmImage(item); await loadWmImages(); renderWmImgGrid(); m.close(); toast('変更したよ');
+    };
+  }
+  else if(act==='del'){
+    const usedBy = appData.wmPresets.filter(p=>p.layers.some(l=>l.logoId===item.id)).map(p=>p.name);
+    const msg = usedBy.length
+      ? `「${item.name}」を削除する？\nプリセット「${usedBy.join('」「')}」で使っているから、そのプリセットのロゴも消えちゃうよ`
+      : `「${item.name}」を削除する？`;
+    const ok = await confirmModal(msg, '削除する');
+    if(!ok) return;
+    await deleteWmImage(item.id);
+    renderWmImgGrid(); toast('削除したよ');
+  }
+});
+function openWmImgPicker(layerId){
+  if(!wmImagesCache.length){ toast('まだマイ透かし画像がないよ。左の「＋ 登録」から登録してね'); return; }
+  const m = showModal(`
+    <h3>🖼️ マイ透かし画像から選ぶ</h3>
+    <input type="text" id="wpSearch" placeholder="検索...">
+    <div id="wpGrid" class="wm-img-grid" style="max-height:50vh;overflow:auto;"></div>
+    <div class="modal-actions"><button class="btn btn-outline" id="wpClose">閉じる</button></div>`);
+  const draw=()=>{
+    const q=document.getElementById('wpSearch').value.trim().toLowerCase();
+    const list=wmImagesCache.filter(x=>!q || (x.name||'').toLowerCase().includes(q));
+    document.getElementById('wpGrid').innerHTML = list.length ? list.map(x=>`
+      <div class="wm-img-item"><button class="wm-img-thumb" data-id="${x.id}"><img src="${x.src}" alt=""></button>
+      <div class="wm-img-name">${escapeHtml(x.name)}</div></div>`).join('') : '<p class="small-note">検索に合う画像がないよ</p>';
+  };
+  document.getElementById('wpSearch').addEventListener('input', draw);
+  document.getElementById('wpGrid').addEventListener('click', e=>{
+    const b=e.target.closest('[data-id]'); if(!b) return;
+    const item=wmImagesCache.find(x=>x.id===b.dataset.id); if(!item) return;
+    m.close(); applyWmImage(item, layerId);
+  });
+  document.getElementById('wpClose').onclick=()=>m.close();
+  draw();
+}
+loadWmImages().then(renderWmImgGrid);
 
+/* ==================== バックアップ（書き出し・読み込み） ==================== */
+document.getElementById('btnExport').addEventListener('click', async ()=>{
+  const images = await loadWmImages();
+  const payload = { app:'naisho-filter', version:1, exportedAt:new Date().toISOString(), appData, wmImages:images };
+  const json = JSON.stringify(payload);
+  const name = 'naisho_backup_'+new Date().toISOString().slice(0,10)+'.json';
+  try{
+    const blob = new Blob([json], {type:'application/json'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download=name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url), 4000);
+    toast('バックアップを書き出したよ');
+  }catch(e){ toast('書き出しに失敗しちゃった…'); }
+});
+document.getElementById('btnImport').addEventListener('click', ()=>document.getElementById('importFile').click());
+document.getElementById('importFile').addEventListener('change', async e=>{
+  const file = e.target.files?.[0]; e.target.value=''; if(!file) return;
+  let data;
+  try{ data = JSON.parse(await file.text()); }catch(err){ toast('ファイルを読み込めなかったよ'); return; }
+  const incoming = data?.appData || data;
+  if(!incoming || !Array.isArray(incoming.names)){ toast('このアプリのバックアップじゃないみたい'); return; }
+  const ok = await confirmModal('今の登録内容（名前・絵文字・スタンプ・プリセット）をバックアップの内容に置きかえる？マイ透かし画像は今のものに追加されるよ','置きかえる');
+  if(!ok) return;
+  const backup = localStorage.getItem(STORAGE_KEY);
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(incoming));
+    appData = loadData();
+    appData.editorPrefs = Object.assign({ brushRuler:false, mosaicRuler:false, brushOpacity:100 }, appData.editorPrefs||{});
+    if(!saveData()) throw new Error('save');
+  }catch(err){
+    if(backup) localStorage.setItem(STORAGE_KEY, backup);
+    appData = loadData();
+    toast('読み込みに失敗しちゃった…'); return;
+  }
+  if(Array.isArray(data.wmImages)){
+    for(const it of data.wmImages){ if(it && it.id && it.src) await putWmImage(it); }
+  }
+  await loadWmImages();
+  renderNameList(); renderPresetList(); renderWmImgGrid(); updateRulerButtons();
+  document.getElementById('autoHideKind').value = appData.hidePrefs?.kind || 'marker';
+  document.getElementById('autoHideColor').value = appData.hidePrefs?.color || '#fff176';
+  fillTextureVariantSelect(document.getElementById('autoHideVariant'), appData.hidePrefs?.kind, appData.hidePrefs?.variant||0);
+  updateAutoHideUi(); setBrushOpacity(appData.editorPrefs.brushOpacity,false);
+  toast('バックアップを読み込んだよ');
+});
 </script>
 </body>
 </html>
