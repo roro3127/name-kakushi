@@ -6,7 +6,7 @@
 <title>ないしょフィルター</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Yomogi&family=Hachi+Maru+Pop&family=Kiwi+Maru:wght@500&family=Zen+Maru+Gothic:wght@700&family=Klee+One:wght@600&family=Mochiy+Pop+One&family=Yusei+Magic&family=DotGothic16&family=Dancing+Script&family=Pacifico&family=Great+Vibes&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Yomogi&family=Hachi+Maru+Pop&family=Kiwi+Maru:wght@500&family=Zen+Maru+Gothic:wght@700&family=Klee+One:wght@600&family=Mochiy+Pop+One&family=Yusei+Magic&family=DotGothic16&family=Dancing+Script:wght@600&family=Great+Vibes&family=Pacifico&family=Sacramento&family=Dancing+Script&family=Pacifico&family=Great+Vibes&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.0.4/dist/tesseract.min.js"></script>
 <style>
   :root{
@@ -405,6 +405,7 @@
         <canvas id="stitchCanvas" style="display:block;width:100%;touch-action:none;"></canvas>
       </div>
       <p class="small-note" id="stitchInfo" style="text-align:center;margin-top:6px;"></p>
+      <p class="small-note" id="stitchSlideHint" style="text-align:center;margin:2px 0 0;line-height:1.6;">2枚目以降の画像をタップして選ぶと、指で上下にずらして重ねられるよ（ずらしている間は半透明になるよ）</p>
       <div class="toolbar">
         <button class="btn btn-primary" id="stitchExport">⬇️ 画像を書き出す</button>
         <button class="btn btn-outline" id="stitchToEditor">🎨 編集画面で加工する</button>
@@ -662,6 +663,10 @@ const COMMENT_FONTS = [
   {value:"'Mochiy Pop One', sans-serif", label:'ぽってりポップ'},
   {value:"'Yusei Magic', sans-serif", label:'マジックペン風'},
   {value:"'DotGothic16', sans-serif", label:'ドット文字'},
+  {value:"'Dancing Script', cursive", label:'Dancing Script（筆記体・英字のみ）'},
+  {value:"'Great Vibes', cursive", label:'Great Vibes（筆記体・英字のみ）'},
+  {value:"'Pacifico', cursive", label:'Pacifico（筆記体・英字のみ）'},
+  {value:"'Sacramento', cursive", label:'Sacramento（筆記体・英字のみ）'},
 ];
 const DEFAULT_COMMENT_FONT = "'Yomogi', cursive";
 /* キャンバスに描く前にWebフォントを読み込んでおく（未読込だと別フォントで描かれるため） */
@@ -3650,6 +3655,10 @@ let stitchCrop = null;   /* {x0,y0,x1,y1}（できあがりの座標） */
 let stitchCropMode = false;
 let stitchZoom = 1;      /* 1=横幅に合わせる。小さくすると縦長の画像も全体が見える */
 let stitchBusy = false;
+let stitchParts = [];    /* できあがり上の各画像の位置 {dy,dh,s(元1pxあたりのできあがりpx)} */
+let stitchSel = -1;      /* 指でずらすために選んでいる画像（2枚目以降） */
+let stitchSlide = null;  /* ずらし中 {idx, startY, origBottom, newBottom} */
+let stitchScaleNow = 1;
 
 function loadImageFromFile(file){
   return new Promise((resolve,reject)=>{
@@ -3700,69 +3709,79 @@ function rowTexture(A, r){
   for(let x=0;x<sw;x++){ const v=A.g[o+x]; if(v<mn) mn=v; if(v>mx) mx=v; }
   return mx-mn;
 }
-/* 2枚の上下のつなぎ方を探す。戻り値はそれぞれの元の大きさでの {aBottom, bTop, found, overlap} */
+/* 2枚の上下のつなぎ方を探す。戻り値はそれぞれの元の大きさでの {aBottom, bTop, found, overlap}
+   ① 1枚目の一部分を「見本」にして、2枚目のどこに同じ見た目があるか探す（ずれ量を求める）
+   ② 2枚がぴったり重なる行の範囲を見つける（半透明の帯や↓ボタンがある所は自然に外れる）
+   ③ その範囲の中の、文字がない背景だけの行でつなぐ */
 function detectVerticalOverlap(a, b){
   const SW = 200;
   const kA = SW/a.w, kB = SW/b.w;
   const A = rowsOf(a.img, SW, kA), B = rowsOf(b.img, SW, kB);
-  const T = 3.2;
-  /* 毎回同じ位置に写る帯（上の名前の帯・下の入力欄など） */
-  const maxBand = Math.floor(Math.min(A.sh, B.sh)*.3);
-  let hdr=0; while(hdr<maxBand && rowDiff(A,hdr,B,hdr)<T) hdr++;
-  let ftr=0; while(ftr<maxBand && rowDiff(A,A.sh-1-ftr,B,B.sh-1-ftr)<T) ftr++;
-  const aEnd = A.sh - ftr;        /* Aの中身の終わり（この行は含まない） */
-  const bStart = hdr;             /* Bの中身の始まり */
-  const bEnd = B.sh - ftr;
-  const maxK = Math.min(aEnd - hdr, bEnd - bStart);
-  const minK = 6;
-  let bestK = 0;
-  for(let k=maxK; k>=minK; k--){
-    const limit = T*k;
-    let sum=0, ok=true;
-    for(let i=0;i<k;i++){
-      sum += rowDiff(A, aEnd-k+i, B, bStart+i);
-      if(sum>limit){ ok=false; break; }
+  const T = 6;
+  const L = Math.max(12, Math.round(Math.min(A.sh, B.sh)*.07));
+  /* ① 見本をいくつか取って、ずれ量の多数決 */
+  const votes = new Map();
+  for(let y = Math.floor(A.sh*.85)-L; y >= Math.floor(A.sh*.15); y -= Math.max(4, Math.floor(L/2))){
+    let tex=0; for(let i=0;i<L;i++) if(rowTexture(A,y+i) > 25) tex++;
+    if(tex < 5) continue;
+    let best=Infinity, bestP=-1;
+    const pMax = Math.min(y-3, B.sh-L);
+    for(let p=0; p<=pMax; p++){
+      const limit = Math.min(best, T)*L;
+      let sum=0, ok=true;
+      for(let i=0;i<L;i++){ sum += rowDiff(A,y+i,B,p+i); if(sum>limit){ ok=false; break; } }
+      if(ok && sum/L < best){ best=sum/L; bestP=p; }
     }
-    if(!ok) continue;
-    /* 真っ白な背景どうしが一致しただけ、を避ける：模様のある行がいくつかあること */
-    let tex=0;
-    for(let i=0;i<k && tex<3;i++) if(rowTexture(A, aEnd-k+i) > 18) tex++;
-    if(tex<3) continue;
-    bestK = k; break;
+    if(bestP>=0 && best < T){
+      const d = y-bestP;
+      votes.set(d, (votes.get(d)||0)+1);
+    }
   }
-  if(!bestK) return { found:false, aBottom:0, bTop:0, overlap:0 };
-  let aBottom = Math.round(ftr / kA);
-  let bTop = Math.round((hdr + bestK) / kB);
-  /* 下の帯（入力欄など）の境目を、元の大きさで1px単位で合わせ直す */
-  if(a.w===b.w && ftr>0){
-    try{
-      const span = Math.ceil(2/kA)+4;
-      const y0A = Math.max(0, a.h - aBottom - span), y0B = Math.max(0, b.h - aBottom - span);
-      const n = Math.min(a.h-y0A, b.h-y0B);
-      const Af = rowsOf(a.img, 320, 1, a.h-n, a.h), Bf = rowsOf(b.img, 320, 1, b.h-n, b.h);
-      let cnt=0; while(cnt<n && rowDiff(Af, Af.sh-1-cnt, Bf, Bf.sh-1-cnt) < 2.5) cnt++;
-      if(Math.abs(cnt - aBottom) <= span) aBottom = cnt;
-    }catch(e){}
+  if(!votes.size) return { found:false, aBottom:0, bTop:0, overlap:0 };
+  /* 近いずれ量（±1行）はまとめて数える */
+  let delta=0, bestScore=0;
+  votes.forEach((v,d)=>{ const sc=v+(votes.get(d-1)||0)*.5+(votes.get(d+1)||0)*.5; if(sc>bestScore){ bestScore=sc; delta=d; } });
+  /* ② ぴったり重なる行の一番長いつながり（A[r] と B[r-delta]） */
+  const r0s = Math.max(delta, 0), r1s = Math.min(A.sh, B.sh+delta);
+  let runS=-1, runE=-1, curS=-1;
+  for(let r=r0s; r<=r1s; r++){
+    /* 縮小のせいで最大1行ぶんズレることがあるので、前後1行も見て判定 */
+    let ok = false;
+    if(r<r1s){
+      for(const dd of [0,-1,1]){ const rb=r-delta+dd; if(rb>=0 && rb<B.sh && rowDiff(A,r,B,rb) < 5){ ok=true; break; } }
+    }
+    if(ok){ if(curS<0) curS=r; }
+    else if(curS>=0){ if(r-curS > runE-runS){ runS=curS; runE=r; } curS=-1; }
   }
-  /* 細かい位置合わせ：元の大きさで±数pxずらして一番合うところを探す */
+  if(runS<0 || runE-runS < 4) return { found:false, aBottom:0, bTop:0, overlap:0 };
+  /* ③ 重なりの真ん中あたりで、いちばん「何もない」行をつなぎ目にする */
+  const m0 = runS + Math.floor((runE-runS)*.2), m1 = runE - Math.floor((runE-runS)*.2);
+  let seam = Math.floor((runS+runE)/2), bestT = Infinity;
+  for(let r=m0; r<m1; r++){
+    const t = rowTexture(A,r) + rowTexture(B,r-delta) + Math.abs(r-(runS+runE)/2)*.02;
+    if(t<bestT){ bestT=t; seam=r; }
+  }
+  let aBottom = Math.max(0, Math.round(a.h - seam/kA));
+  let bTop = Math.max(0, Math.round((seam-delta)/kB));
+  /* 細かい位置合わせ：つなぎ目の上下100pxずつ（文字がある所も含めて）を元の大きさで比べ、±数pxで一番合う所に */
   try{
-    const band = 48, span = Math.ceil(2/kB)+3;
-    const aY1 = a.h - aBottom, aY0 = Math.max(0, aY1-band);
-    const wS = 320;
+    const half = 100, span = Math.ceil(2/kB)+3, wS = 320;
+    const aS = a.h - aBottom;
+    const aY0 = Math.max(0, aS-half), aY1 = Math.min(a.h, aS+half);
     const Af = rowsOf(a.img, wS, 1, aY0, aY1);
     let best=Infinity, bestD=0;
     for(let dlt=-span; dlt<=span; dlt++){
-      const bY1 = bTop + dlt, bY0 = bY1 - (aY1-aY0);
+      const bY0 = bTop + dlt - (aS-aY0), bY1 = bY0 + (aY1-aY0);
       if(bY0<0 || bY1>b.h) continue;
       const Bf = rowsOf(b.img, wS, 1, bY0, bY1);
       const n = Math.min(Af.sh, Bf.sh); let sum=0;
-      for(let i=0;i<n;i++) sum += rowDiff(Af, Af.sh-n+i, Bf, Bf.sh-n+i);
+      for(let i=0;i<n;i++) sum += rowDiff(Af, i, Bf, i);
       const avg = sum/Math.max(1,n);
-      if(avg<best){ best=avg; bestD=dlt; }
+      if(avg<best-1e-6){ best=avg; bestD=dlt; }
     }
     bTop = Math.max(0, Math.min(b.h-1, bTop+bestD));
   }catch(e){ /* 細かい合わせに失敗しても、だいたいの位置でつなぐ */ }
-  return { found:true, aBottom, bTop, overlap:Math.round(bestK/kB) };
+  return { found:true, aBottom, bTop, overlap:Math.round((runE-runS)/kB) };
 }
 
 async function stitchRedetect(){
@@ -3823,6 +3842,8 @@ function buildStitch(){
   ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,c.width,c.height);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   stitchSeamPos = [];
+  stitchScaleNow = sc;
+  stitchParts = parts.map(p=>({ dy:p.dy*sc, dh:p.dh*sc, dx:p.dx*sc, dw:p.dw*sc, s:(p.dh/p.sh)*sc }));
   parts.forEach((p,i)=>{
     const dx=Math.round(p.dx*sc), dy=Math.round(p.dy*sc);
     const dx2=Math.round((p.dx+p.dw)*sc), dy2=Math.round((p.dy+p.dh)*sc);
@@ -3847,8 +3868,9 @@ function drawStitchPreview(){
   stitchCanvas.height = Math.max(1, Math.round(R.height*ps));
   stitchCanvas.previewScale = ps;
   const ctx = stitchCanvas.getContext('2d');
-  ctx.drawImage(R, 0, 0, stitchCanvas.width, stitchCanvas.height);
   const lw = Math.max(1.5, stitchCanvas.width/300);
+  if(stitchSlide){ drawStitchSlidePreview(ctx, ps, lw); applyStitchZoom(); return; }
+  ctx.drawImage(R, 0, 0, stitchCanvas.width, stitchCanvas.height);
   /* つなぎ目（書き出しには入らない） */
   if(!stitchCropMode){
     ctx.save(); ctx.setLineDash([lw*5, lw*4]); ctx.lineWidth=lw;
@@ -3859,6 +3881,20 @@ function drawStitchPreview(){
       ctx.stroke();
       ctx.strokeStyle='rgba(232,119,106,.95)'; ctx.lineWidth=lw; ctx.stroke();
     });
+    ctx.restore();
+  }
+  /* 指でずらす用に選んでいる画像 */
+  if(!stitchCropMode && stitchDir==='v' && stitchSel>0 && stitchParts[stitchSel]){
+    const pt = stitchParts[stitchSel];
+    ctx.save();
+    ctx.lineWidth=lw*2.4; ctx.strokeStyle='rgba(255,255,255,.95)'; ctx.strokeRect(lw, pt.dy*ps+lw, stitchCanvas.width-lw*2, pt.dh*ps-lw*2);
+    ctx.lineWidth=lw*1.3; ctx.strokeStyle='#e8776a'; ctx.setLineDash([lw*5,lw*3]); ctx.strokeRect(lw, pt.dy*ps+lw, stitchCanvas.width-lw*2, pt.dh*ps-lw*2);
+    ctx.setLineDash([]);
+    const tag = `${stitchSel+1}枚目を選択中・上下にドラッグ`;
+    ctx.font = `bold ${Math.max(12, stitchCanvas.width/28)}px sans-serif`;
+    const tw = ctx.measureText(tag).width, th = Math.max(12, stitchCanvas.width/28)*1.6;
+    ctx.fillStyle='#e8776a'; ctx.fillRect(lw*2, pt.dy*ps+lw*2, tw+th*.6, th);
+    ctx.fillStyle='#fff'; ctx.textBaseline='middle'; ctx.fillText(tag, lw*2+th*.3, pt.dy*ps+lw*2+th/2);
     ctx.restore();
   }
   /* トリミング範囲 */
@@ -3932,6 +3968,9 @@ function renderStitchSeams(){
   }).join('');
 }
 function renderStitchAll(){
+  if(stitchSel >= stitchItems.length) stitchSel = -1;
+  const hint = document.getElementById('stitchSlideHint');
+  if(hint) hint.style.display = (stitchDir==='v' && stitchItems.length>1) ? '' : 'none';
   renderStitchList();
   document.querySelectorAll('.stitch-dir').forEach(b=>b.classList.toggle('on', b.dataset.dir===stitchDir));
   renderStitchSeams();
@@ -4044,8 +4083,14 @@ stitchCanvas.addEventListener('pointerdown', e=>{
     if(inY && Math.abs(p.x-c.x1)<=tol) edges.push('x1');
     if(edges.length){ stitchPtr = { mode:'crop', edges, start:p, orig:{...c} }; return; }
   }
-  const wrap = document.getElementById('stitchWrap');
-  stitchPtr = { mode:'pan', x:e.clientX, y:e.clientY };
+  /* 選んでいる画像（2枚目以降）の上なら、指でずらす */
+  if(!stitchCropMode && stitchDir==='v' && stitchSel>0 && stitchPartAt(p.y)===stitchSel){
+    const A = stitchItems[stitchSel-1];
+    stitchPtr = { mode:'slide', startY:p.y, sx:e.clientX, sy:e.clientY, moved:false };
+    stitchSlide = { idx:stitchSel, startY:p.y, origBottom:A.bottom, newBottom:A.bottom, sA:stitchParts[stitchSel-1].s };
+    return;
+  }
+  stitchPtr = { mode:'pan', x:e.clientX, y:e.clientY, sx:e.clientX, sy:e.clientY, moved:false, tapY:p.y };
 });
 stitchCanvas.addEventListener('pointermove', e=>{
   if(!stitchPtr) return;
@@ -4063,6 +4108,16 @@ stitchCanvas.addEventListener('pointermove', e=>{
     if(!stitchPtr.raf){ stitchPtr.raf = requestAnimationFrame(()=>{ if(stitchPtr) stitchPtr.raf=null; drawStitchPreview(); }); }
     return;
   }
+  if(Math.hypot(e.clientX-stitchPtr.sx, e.clientY-stitchPtr.sy) > 6) stitchPtr.moved = true;
+  if(stitchPtr.mode==='slide'){
+    const p = stitchPointToResult(e), sl = stitchSlide; if(!sl) return;
+    const A = stitchItems[sl.idx-1];
+    /* 上にずらす（マイナス）ほど、上の画像の下が隠れて重なる */
+    const nb = Math.round(sl.origBottom - (p.y - sl.startY)/sl.sA);
+    sl.newBottom = Math.max(0, Math.min(Math.floor(A.h*.95) - A.top, nb));
+    if(!stitchPtr.raf){ stitchPtr.raf = requestAnimationFrame(()=>{ if(stitchPtr) stitchPtr.raf=null; drawStitchPreview(); }); }
+    return;
+  }
   const wrap = document.getElementById('stitchWrap');
   const dx = e.clientX-stitchPtr.x, dy = e.clientY-stitchPtr.y;
   stitchPtr.x = e.clientX; stitchPtr.y = e.clientY;
@@ -4073,11 +4128,62 @@ stitchCanvas.addEventListener('pointermove', e=>{
 });
 function endStitchPtr(){
   if(stitchPtr?.mode==='crop'){ const c=stitchCrop; ['x0','y0','x1','y1'].forEach(k=>c[k]=Math.round(c[k])); drawStitchPreview(); }
+  else if(stitchPtr?.mode==='slide' && stitchSlide){
+    const sl = stitchSlide; stitchSlide = null;
+    if(stitchPtr.moved){
+      stitchItems[sl.idx-1].bottom = sl.newBottom;
+      stitchCrop = null;
+      renderStitchSeams(); buildStitch();
+    }
+    drawStitchPreview();
+  }
+  else if(stitchPtr?.mode==='pan' && !stitchPtr.moved && !stitchCropMode && stitchDir==='v' && stitchItems.length>1){
+    /* タップ：2枚目以降なら選ぶ／同じ画像や1枚目なら選択解除 */
+    const i = stitchPartAt(stitchPtr.tapY);
+    const prev = stitchSel;
+    stitchSel = (i>0 && i!==prev) ? i : -1;
+    if(stitchSel>0 && prev<0) toast(`${stitchSel+1}枚目を選んだよ。上下にドラッグして重ねてね`);
+    drawStitchPreview();
+  }
   stitchPtr = null;
 }
 stitchCanvas.addEventListener('pointerup', endStitchPtr);
 stitchCanvas.addEventListener('pointercancel', endStitchPtr);
 
+/* ずらし中のプレビュー：上の画像は下まで全部見せて、選んだ画像を半透明で重ねる */
+function drawStitchSlidePreview(ctx, ps, lw){
+  const sl = stitchSlide, sc = stitchScaleNow, TW = stitchItems[0].w;
+  /* 位置を計算し直す（選んだ画像の1つ上だけ、下を削る量をnewBottomに） */
+  let y = 0; const pos = [];
+  stitchItems.forEach((it,i)=>{
+    const s = TW/it.w;
+    const bottom = (i===sl.idx-1) ? sl.newBottom : it.bottom;
+    const sy0 = Math.min(it.h-1, Math.max(0,it.top)), sy1 = Math.max(sy0+1, it.h - Math.max(0,bottom));
+    pos.push({ it, s, sy0, sy1, y });
+    y += (sy1-sy0)*s;
+  });
+  const H = Math.max(1, Math.round(y*sc*ps));
+  if(stitchCanvas.height !== H) stitchCanvas.height = H;
+  ctx.fillStyle='#fff'; ctx.fillRect(0,0,stitchCanvas.width,stitchCanvas.height);
+  const k = sc*ps;
+  pos.forEach((p,i)=>{
+    if(i===sl.idx) return;
+    /* 選んだ画像の1つ上は、隠れる部分も含めて全部描く */
+    const sy1 = (i===sl.idx-1) ? p.it.h : p.sy1;
+    ctx.drawImage(p.it.img, 0, p.sy0, p.it.w, sy1-p.sy0, 0, p.y*k, stitchCanvas.width, (sy1-p.sy0)*p.s*k);
+  });
+  const b = pos[sl.idx];
+  ctx.save(); ctx.globalAlpha = .55;
+  ctx.drawImage(b.it.img, 0, b.sy0, b.it.w, b.sy1-b.sy0, 0, b.y*k, stitchCanvas.width, (b.sy1-b.sy0)*b.s*k);
+  ctx.restore();
+  ctx.save(); ctx.lineWidth=lw*1.3; ctx.strokeStyle='#e8776a'; ctx.setLineDash([lw*5,lw*3]);
+  ctx.strokeRect(lw, b.y*k+lw, stitchCanvas.width-lw*2, (b.sy1-b.sy0)*b.s*k-lw*2); ctx.restore();
+  document.getElementById('stitchInfo').textContent = `${sl.idx}枚目の下を ${sl.newBottom}px 重ねているよ`;
+}
+function stitchPartAt(y){
+  for(let i=stitchParts.length-1;i>=0;i--){ const p=stitchParts[i]; if(y>=p.dy && y<p.dy+p.dh) return i; }
+  return -1;
+}
 function stitchOutputCanvas(){
   if(!stitchResult) return null;
   const c = stitchCrop || { x0:0, y0:0, x1:stitchResult.width, y1:stitchResult.height };
@@ -4101,7 +4207,7 @@ document.getElementById('stitchClear').addEventListener('click', async ()=>{
   const ok = await confirmModal('選んだ画像とつなぎ方を全部リセットする？（元の画像は消えないよ）', 'リセット');
   if(!ok) return;
   stitchItems.forEach(it=>URL.revokeObjectURL(it.url));
-  stitchItems=[]; stitchSeamInfo=[]; stitchResult=null; stitchCrop=null; stitchCropMode=false; stitchZoom=1;
+  stitchItems=[]; stitchSeamInfo=[]; stitchResult=null; stitchSel=-1; stitchSlide=null; stitchCrop=null; stitchCropMode=false; stitchZoom=1;
   const b=document.getElementById('stitchCropBtn'); b.classList.remove('btn-primary'); b.classList.add('btn-outline'); b.textContent='✂️ トリミング';
   document.getElementById('stitchCropReset').style.display='none';
   renderStitchAll();
