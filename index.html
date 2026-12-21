@@ -211,6 +211,17 @@
   #ocrOverlay .obar-bg{ width:min(280px,80%); height:8px; background:rgba(255,255,255,.15); border-radius:8px; overflow:hidden; }
   #ocrOverlay .obar{ height:100%; width:0%; background:var(--coral); transition:.15s; }
   #ocrOverlay .olabel{ font-size:.78rem; color:#cfc7ba; }
+  .edit-only-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 10px; padding:10px 12px;
+    border:1px solid var(--line); border-radius:12px; background:var(--paper); cursor:pointer; }
+  .edit-only-row.on{ border-color:var(--coral); background:#fff4f1; }
+  .edit-only-text{ font-size:.9rem; font-weight:bold; display:flex; flex-direction:column; gap:2px; }
+  .edit-only-text .small-note{ font-weight:normal; }
+  input.switch{ appearance:none; -webkit-appearance:none; width:46px; height:26px; border-radius:13px; background:#d9cfc2; position:relative;
+    flex:none; margin:0; cursor:pointer; transition:background .2s; padding:0; border:none; }
+  input.switch::after{ content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff;
+    box-shadow:0 1px 3px rgba(0,0,0,.25); transition:left .2s; }
+  input.switch:checked{ background:var(--coral); }
+  input.switch:checked::after{ left:23px; }
   .wm-img-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:8px; margin-top:8px; }
   .wm-img-item{ border:1px solid var(--line); border-radius:12px; background:var(--paper); padding:6px; display:flex; flex-direction:column; gap:4px; }
   .wm-img-item.on{ border-color:var(--coral); box-shadow:0 0 0 2px rgba(232,119,106,.25); }
@@ -253,9 +264,13 @@
       </div>
       <div>
         <div class="section-title">🖼️ スクショを選ぶ</div>
+        <label class="edit-only-row" for="editOnlyToggle">
+          <span class="edit-only-text">✏️ 加工だけモード<span class="small-note">名前は探さずに、すぐ編集画面を開くよ</span></span>
+          <input type="checkbox" id="editOnlyToggle" class="switch">
+        </label>
         <div class="dropzone" id="dropzoneHide">
-          タップしてスクショを選んでね<br>
-          <span class="small-note">選ぶと自動で名前を探して隠してから、編集画面が開くよ</span>
+          <span id="dropzoneHideMain">タップしてスクショを選んでね</span><br>
+          <span class="small-note" id="dropzoneHideSub">選ぶと自動で名前を探して隠してから、編集画面が開くよ</span>
           <input type="file" id="fileHide" accept="image/*" style="display:none;">
         </div>
 <div class="card" style="margin-top:12px;">
@@ -389,7 +404,12 @@
         <option value="tape-stars">素材マステ（星空）</option>
         <option value="solid">丸ペン</option>
         <option value="arrow">矢印ペン</option>
+        <option value="shape-rect">四角で囲む</option>
+        <option value="shape-round">角丸の四角で囲む</option>
+        <option value="shape-ellipse">丸で囲む</option>
       </select>
+      <button class="chip" id="shapeDashBtn" type="button" style="display:none;">━ 実線</button>
+      <button class="chip" id="shapeFillBtn" type="button" style="display:none;">▢ 枠だけ</button>
       <button class="chip" id="brushRulerBtn" type="button" title="フリーハンドと定規（まっすぐ）を切り替え">〰️ フリーハンド</button>
       <select id="brushTapeVariant" style="display:none;max-width:170px;"></select>
       <input type="color" id="brushColor" value="#fff176">
@@ -631,14 +651,22 @@ function updateTapeVariantUi(){
   if(!sel) return;
   const hasVariant = fillTextureVariantSelect(sel, kind, sel.value||0);
   sel.style.display = hasVariant ? 'block' : 'none';
+  /* 図形のときだけ「実線/点線」「枠だけ/中も塗る」を出して、定規ボタンは隠す（図形はいつもまっすぐ） */
+  const shape = isShapeKind(kind);
+  const dashBtn=document.getElementById('shapeDashBtn'), fillBtn=document.getElementById('shapeFillBtn'), ruler=document.getElementById('brushRulerBtn');
+  if(dashBtn) dashBtn.style.display = shape ? '' : 'none';
+  if(fillBtn) fillBtn.style.display = shape ? '' : 'none';
+  if(ruler) ruler.style.display = shape ? 'none' : '';
 }
+function isShapeKind(kind){ return typeof kind==='string' && kind.startsWith('shape-'); }
 function styleUsesColor(kind){
   return !['stars','tape-watercolor','tape-stars'].includes(kind);
 }
 function hideStyleLabel(kind){
   return ({
     box:'ベタ塗り', marker:'透けマーカー', watercolor:'水彩', gingham:'チェック布', flowers:'小花マステ',
-    daisy:'デイジー', stars:'星空マステ', 'tape-watercolor':'素材マステ（水彩）', 'tape-stars':'素材マステ（星空）', solid:'丸ペン', arrow:'矢印ペン'
+    daisy:'デイジー', stars:'星空マステ', 'tape-watercolor':'素材マステ（水彩）', 'tape-stars':'素材マステ（星空）', solid:'丸ペン', arrow:'矢印ペン',
+    'shape-rect':'四角で囲む', 'shape-round':'角丸の四角で囲む', 'shape-ellipse':'丸で囲む'
   })[kind] || '透けマーカー';
 }
 function getNameHidePrefs(nameObj){
@@ -1044,12 +1072,44 @@ function drawArrowStroke(ctx, points, width, color){
   ctx.lineTo(base.x-px*headHalf, base.y-py*headHalf);
   ctx.closePath(); ctx.fill(); ctx.stroke();
 }
+/* 囲み図形：1点目と最後の点を対角にした四角／角丸／楕円 */
+function shapeLineWidth(width){ return Math.max(2, (width||36)*.25); }
+function shapePath(ctx, kind, x, y, w, h){
+  ctx.beginPath();
+  if(kind==='shape-ellipse'){
+    ctx.ellipse(x+w/2, y+h/2, Math.max(.5,w/2), Math.max(.5,h/2), 0, 0, Math.PI*2);
+  } else if(kind==='shape-round'){
+    const r=Math.min(w/2, h/2, Math.max(8, Math.min(w,h)*.22));
+    if(ctx.roundRect) ctx.roundRect(x,y,w,h,r);
+    else { ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+  } else {
+    ctx.rect(x,y,w,h);
+  }
+}
+function drawShapeStroke(ctx, s){
+  const pts=s.points||[]; if(!pts.length) return;
+  const a=pts[0], b=pts[pts.length-1];
+  const x=Math.min(a.x,b.x), y=Math.min(a.y,b.y), w=Math.abs(b.x-a.x), h=Math.abs(b.y-a.y);
+  const lw=shapeLineWidth(s.width), color=s.color||'#ff5a5a';
+  if(w<1 && h<1){ ctx.fillStyle=color; ctx.beginPath(); ctx.arc(a.x,a.y,lw/2,0,Math.PI*2); ctx.fill(); return; }
+  if(s.fill){
+    ctx.save(); ctx.globalAlpha=.28; ctx.fillStyle=color; shapePath(ctx, s.kind, x, y, w, h); ctx.fill(); ctx.restore();
+  }
+  ctx.strokeStyle=color; ctx.lineWidth=lw; ctx.lineJoin='round';
+  ctx.lineCap = s.dash ? 'butt' : 'round';
+  if(s.dash) ctx.setLineDash([lw*2.6, lw*1.6]);
+  shapePath(ctx, s.kind, x, y, w, h); ctx.stroke();
+  ctx.setLineDash([]);
+}
 function drawDecorativeStrokeRaw(ctx,s){
   const points=s.points||[], width=Math.max(2,s.width||18), kind=s.kind||'marker', color=s.color||'#f1c6cf';
   if(!points.length) return;
   ctx.save(); ctx.lineCap='round'; ctx.lineJoin='round';
   if(kind==='arrow'){
     drawArrowStroke(ctx, points, width, color); ctx.restore(); return;
+  }
+  if(isShapeKind(kind)){
+    drawShapeStroke(ctx, s); ctx.restore(); return;
   }
   if(kind==='marker'){
     ctx.globalAlpha=.42; ctx.globalCompositeOperation='multiply'; ctx.strokeStyle=color; ctx.lineWidth=width;
@@ -1252,7 +1312,16 @@ function render(){
 edState.comments.forEach(c=> drawComment(edCtx, c));
 /* ツールの実際の範囲を円で表示。指の下でも縁が見えるよう二重リングにする */
 const previewPt = tool==='eraser' ? eraserPreviewPt : ((tool==='brush' || tool==='mosaic') ? drawPreviewPt : null);
-if(previewPt){
+if(previewPt && tool==='brush' && isShapeKind(document.getElementById('brushKind').value)){
+  /* 図形のときは太さの円ではなく、角の位置が分かる十字を出す */
+  const L=14/view.scale;
+  edCtx.save();
+  edCtx.lineCap='round';
+  edCtx.lineWidth=4/view.scale; edCtx.strokeStyle='rgba(255,255,255,.95)';
+  edCtx.beginPath(); edCtx.moveTo(previewPt.x-L,previewPt.y); edCtx.lineTo(previewPt.x+L,previewPt.y); edCtx.moveTo(previewPt.x,previewPt.y-L); edCtx.lineTo(previewPt.x,previewPt.y+L); edCtx.stroke();
+  edCtx.lineWidth=2/view.scale; edCtx.strokeStyle='rgba(232,119,106,.98)'; edCtx.stroke();
+  edCtx.restore();
+} else if(previewPt){
   let diameter = 0;
   let fillColor = 'rgba(255,255,255,.10)';
   let innerStroke = 'rgba(255,255,255,.98)';
@@ -1366,7 +1435,7 @@ function setTool(t){
   if(SUBBARS[t]) document.getElementById(SUBBARS[t]).classList.add('show');
   const titles = {
     move:'タップで選択。線や隠しパーツも選んで動かせるよ',
-    brush:'円がブラシの太さだよ。なぞる前に範囲を確認できるよ', mosaic:'円がぼかし・モザイクの太さだよ。なぞる前に範囲を確認できるよ',
+    brush:'円がブラシの太さだよ。図形は斜めにドラッグして囲んでね', mosaic:'円がぼかし・モザイクの太さだよ。なぞる前に範囲を確認できるよ',
     stamp:'タップした場所に名前文字を置くよ', comment:'タップした場所に文字を入れるよ',
     eraser:'円が消える範囲だよ。なぞって少しずつ修正できるよ',
   };
@@ -1408,7 +1477,7 @@ document.getElementById('eraserWidth').addEventListener('input', ()=>requestRend
 updateTapeVariantUi();
 
 /* ---------- 定規モード・透明度（設定は覚えておく） ---------- */
-appData.editorPrefs = Object.assign({ brushRuler:false, mosaicRuler:false, brushOpacity:100 }, appData.editorPrefs||{});
+appData.editorPrefs = Object.assign({ brushRuler:false, mosaicRuler:false, brushOpacity:100, shapeDash:false, shapeFill:false, editOnly:false }, appData.editorPrefs||{});
 function updateRulerButtons(){
   [['brushRulerBtn','brushRuler'],['mosaicRulerBtn','mosaicRuler']].forEach(([id,key])=>{
     const b=document.getElementById(id); if(!b) return;
@@ -1434,6 +1503,32 @@ function setBrushOpacity(v, save=true){
 document.getElementById('brushOpacity').addEventListener('input', e=>setBrushOpacity(e.target.value));
 setBrushOpacity(appData.editorPrefs.brushOpacity, false);
 updateRulerButtons();
+
+/* ---------- 図形の「実線/点線」「枠だけ/中も塗る」 ---------- */
+function updateShapeButtons(){
+  const d=document.getElementById('shapeDashBtn'), f=document.getElementById('shapeFillBtn');
+  if(d){ d.textContent = appData.editorPrefs.shapeDash ? '┅ 点線' : '━ 実線'; d.classList.toggle('on', !!appData.editorPrefs.shapeDash); }
+  if(f){ f.textContent = appData.editorPrefs.shapeFill ? '■ 中も塗る' : '▢ 枠だけ'; f.classList.toggle('on', !!appData.editorPrefs.shapeFill); }
+}
+document.getElementById('shapeDashBtn').addEventListener('click', ()=>{ appData.editorPrefs.shapeDash=!appData.editorPrefs.shapeDash; saveData(); updateShapeButtons(); });
+document.getElementById('shapeFillBtn').addEventListener('click', ()=>{ appData.editorPrefs.shapeFill=!appData.editorPrefs.shapeFill; saveData(); updateShapeButtons(); });
+updateShapeButtons();
+
+/* ---------- 加工だけモード ---------- */
+function updateEditOnlyUi(){
+  const on=!!appData.editorPrefs.editOnly;
+  const t=document.getElementById('editOnlyToggle'); if(!t) return;
+  t.checked=on;
+  t.closest('.edit-only-row')?.classList.toggle('on', on);
+  document.getElementById('dropzoneHideMain').textContent = on ? 'タップして画像を選んでね' : 'タップしてスクショを選んでね';
+  document.getElementById('dropzoneHideSub').textContent = on ? '名前は探さずに、そのまま編集画面が開くよ' : '選ぶと自動で名前を探して隠してから、編集画面が開くよ';
+}
+document.getElementById('editOnlyToggle').addEventListener('change', e=>{
+  appData.editorPrefs.editOnly = e.target.checked;
+  saveData(); updateEditOnlyUi();
+  toast(e.target.checked ? '加工だけモードにしたよ。名前のチェックはそのまま残ってるよ' : '名前隠しモードに戻したよ');
+});
+updateEditOnlyUi();
 function isRulerOn(){
   return tool==='brush' ? !!appData.editorPrefs.brushRuler : tool==='mosaic' ? !!appData.editorPrefs.mosaicRuler : false;
 }
@@ -1801,6 +1896,10 @@ function distToSeg(p,a,b){
 }
 function opBounds(op){
   if(op.t==='box') return { x:op.x, y:op.y, w:op.w, h:op.h };
+  if(isShapeKind(op.kind)){
+    const b=pointsBounds(op.points), half=shapeLineWidth(op.width)/2;
+    return { x:b.x0-half, y:b.y0-half, w:b.x1-b.x0+half*2, h:b.y1-b.y0+half*2 };
+  }
   const xs=op.points.map(p=>p.x), ys=op.points.map(p=>p.y);
   const half=(op.width||18)/2;
   const minX=Math.min(...xs)-half, minY=Math.min(...ys)-half;
@@ -1809,6 +1908,7 @@ function opBounds(op){
 /* つまみの位置：手描き線は線の太さぶん外側に置いて、細い線でもつまみが重ならないように */
 function handleBounds(op){
   if(op.t==='box') return {x0:op.x, y0:op.y, x1:op.x+op.w, y1:op.y+op.h};
+  if(isShapeKind(op.kind)) return pointsBounds(op.points); /* 図形は角そのものにつまみ */
   const b=pointsBounds(op.points), half=(op.width||18)/2;
   return { x0:b.x0-half, y0:b.y0-half, x1:b.x1+half, y1:b.y1+half };
 }
@@ -1819,6 +1919,19 @@ function pointsBounds(points){
 function hitOpBody(op, ip){
   const pad=10/view.scale;
   if(op.t==='box') return ip.x>=op.x-pad && ip.x<=op.x+op.w+pad && ip.y>=op.y-pad && ip.y<=op.y+op.h+pad;
+  if(isShapeKind(op.kind)){
+    /* 中を塗った図形は中も、枠だけの図形は線の近くだけで選べる */
+    const b=pointsBounds(op.points), lw=shapeLineWidth(op.width), r=lw/2+14/view.scale;
+    const inX=ip.x>=b.x0-r && ip.x<=b.x1+r, inY=ip.y>=b.y0-r && ip.y<=b.y1+r;
+    if(!inX || !inY) return false;
+    if(op.fill) return true;
+    if(op.kind==='shape-ellipse'){
+      const cx=(b.x0+b.x1)/2, cy=(b.y0+b.y1)/2, rx=Math.max(1,(b.x1-b.x0)/2), ry=Math.max(1,(b.y1-b.y0)/2);
+      const d=Math.hypot((ip.x-cx)/rx,(ip.y-cy)/ry);
+      return Math.abs(d-1)*Math.min(rx,ry) <= r;
+    }
+    return Math.min(Math.abs(ip.x-b.x0), Math.abs(ip.x-b.x1)) <= r || Math.min(Math.abs(ip.y-b.y0), Math.abs(ip.y-b.y1)) <= r;
+  }
   const pts=op.points||[]; const r=(op.width||18)/2+pad;
   if(pts.length===1) return Math.hypot(ip.x-pts[0].x, ip.y-pts[0].y)<=r;
   for(let i=1;i<pts.length;i++){ if(distToSeg(ip,pts[i-1],pts[i])<=r) return true; }
@@ -1834,7 +1947,7 @@ function hitOpAt(ip){
 }
 /* つまみ：2点の線は両端、それ以外（手描き線・ベタ塗り）は四隅 */
 function opHandles(op){
-  if(op.t==='stroke' && op.points.length===2){
+  if(op.t==='stroke' && op.points.length===2 && !isShapeKind(op.kind)){
     return [ {key:'p0', x:op.points[0].x, y:op.points[0].y}, {key:'p1', x:op.points[1].x, y:op.points[1].y} ];
   }
   const b = handleBounds(op);
@@ -1894,7 +2007,7 @@ function applyOpDrag(ip){
   const fy = key.includes('t') ? b0.y1 : b0.y0;
   const cx = key.includes('l') ? b0.x0 : b0.x1;
   const cy = key.includes('t') ? b0.y0 : b0.y1;
-  const minS = (o.t==='box' ? 8 : 8+(o.width||18)) / view.scale;
+  const minS = (o.t==='box' || isShapeKind(o.kind) ? 8 : 8+(o.width||18)) / view.scale;
   let nx = ip.x, ny = ip.y;
   /* 反転しないように */
   if(key.includes('l')) nx=Math.min(nx, fx-minS); else nx=Math.max(nx, fx+minS);
@@ -1911,13 +2024,15 @@ function renderOpSelBar(bar){
   const op=getOpById(selected.id);
   if(!op){ selected=null; bar.classList.remove('show'); bar.innerHTML=''; return; }
   const isBox = op.t==='box';
-  const twoPt = op.t==='stroke' && op.points.length===2;
+  const isShape = isShapeKind(op.kind);
+  const twoPt = op.t==='stroke' && op.points.length===2 && !isShape;
   bar.innerHTML = `
-    <span class="small-note" style="color:#cfc7ba;flex:none;">${isBox?'🟪 隠しパーツ選択中':'🖍️ 線を選択中'}</span>
+    <span class="small-note" style="color:#cfc7ba;flex:none;">${isBox?'🟪 隠しパーツ選択中':isShape?'🔲 図形を選択中':'🖍️ 線を選択中'}</span>
     <span class="small-note" style="color:#cfc7ba;flex:none;">${twoPt?'両端の○で伸ばせるよ':'四隅の○で伸ばせるよ'}・画面を動かすときは2本指</span>
     <button class="chip" id="opThinner">${isBox?'🔽 小さく':'➖ 細く'}</button>
     <button class="chip" id="opThicker">${isBox?'🔼 大きく':'➕ 太く'}</button>
     ${isBox?'':'<label>透明度</label><input type="range" id="opOpacity" min="10" max="100" value="'+Math.round((Number.isFinite(+op.opacity)?+op.opacity:1)*100)+'">'}
+    ${isShape?`<button class="chip ${op.dash?'on':''}" id="opDash">${op.dash?'┅ 点線':'━ 実線'}</button><button class="chip ${op.fill?'on':''}" id="opFill">${op.fill?'■ 中も塗る':'▢ 枠だけ'}</button>`:''}
     <button class="chip" id="opDuplicate">⧉ 複製</button>
     <button class="chip" id="opDelete" style="background:#a5504a;border-color:#a5504a;">🗑️ 削除</button>
   `;
@@ -1930,6 +2045,13 @@ function renderOpSelBar(bar){
     } else t.width=Math.min(600, Math.max(2, (t.width||18)*f));
     rebuildOverlay(); requestRender(); scheduleProjectSave();
   };
+  const toggleOp=(key)=>{
+    const t=getOpById(selected.id); if(!t) return;
+    checkpoint(); t[key]=!t[key];
+    rebuildOverlay(); updateSelBar(); requestRender(); scheduleProjectSave();
+  };
+  if(document.getElementById('opDash')) document.getElementById('opDash').onclick=()=>toggleOp('dash');
+  if(document.getElementById('opFill')) document.getElementById('opFill').onclick=()=>toggleOp('fill');
   document.getElementById('opThinner').onclick=()=>resizeOp(1/1.15);
   document.getElementById('opThicker').onclick=()=>resizeOp(1.15);
   const opEl=document.getElementById('opOpacity');
@@ -2036,7 +2158,8 @@ edCanvas.addEventListener('pointerdown', (e)=>{
     activeStroke = {
       id: uid(),
       kind,
-      ruler: isRulerOn(),
+      ruler: isRulerOn() || (tool==='brush' && isShapeKind(kind)),
+      ...(tool==='brush' && isShapeKind(kind) ? { dash:!!appData.editorPrefs.shapeDash, fill:!!appData.editorPrefs.shapeFill } : {}),
       opacity: tool==='brush' ? (+document.getElementById('brushOpacity').value||100)/100 : 1,
       color: document.getElementById('brushColor').value,
       width: widthPx / view.scale, /* 画面上の太さ→画像座標 */
@@ -2136,7 +2259,7 @@ edCanvas.addEventListener('pointermove', (e)=>{
   }
   if(activeStroke && !activeStroke.erase && activeStroke.ruler){
     drawPreviewPt = ip;
-    activeStroke.points = [ activeStroke.points[0], rulerEnd(activeStroke.points[0], ip) ];
+    activeStroke.points = [ activeStroke.points[0], isShapeKind(activeStroke.kind) ? {x:ip.x, y:ip.y} : rulerEnd(activeStroke.points[0], ip) ];
     strokeDirty = true;
     drawScratch();
     return;
@@ -2403,6 +2526,7 @@ function findNameMatches(data, names){
   return results;
 }
 async function runAutoDetect(){
+  if(appData.editorPrefs?.editOnly) return; /* 加工だけモード中は名前を探さない */
   const activeNames = appData.names.filter(n=>n.enabled!==false);
   if(appData.names.length===0){
     toast('名前が未登録だから自動検出はスキップしたよ');
@@ -3331,7 +3455,7 @@ document.getElementById('importFile').addEventListener('change', async e=>{
   try{
     localStorage.setItem(STORAGE_KEY, JSON.stringify(incoming));
     appData = loadData();
-    appData.editorPrefs = Object.assign({ brushRuler:false, mosaicRuler:false, brushOpacity:100 }, appData.editorPrefs||{});
+    appData.editorPrefs = Object.assign({ brushRuler:false, mosaicRuler:false, brushOpacity:100, shapeDash:false, shapeFill:false, editOnly:false }, appData.editorPrefs||{});
     if(!saveData()) throw new Error('save');
   }catch(err){
     if(backup) localStorage.setItem(STORAGE_KEY, backup);
@@ -3342,7 +3466,7 @@ document.getElementById('importFile').addEventListener('change', async e=>{
     for(const it of data.wmImages){ if(it && it.id && it.src) await putWmImage(it); }
   }
   await loadWmImages();
-  renderNameList(); renderPresetList(); renderWmImgGrid(); updateRulerButtons();
+  renderNameList(); renderPresetList(); renderWmImgGrid(); updateRulerButtons(); updateShapeButtons(); updateEditOnlyUi();
   document.getElementById('autoHideKind').value = appData.hidePrefs?.kind || 'marker';
   document.getElementById('autoHideColor').value = appData.hidePrefs?.color || '#fff176';
   fillTextureVariantSelect(document.getElementById('autoHideVariant'), appData.hidePrefs?.kind, appData.hidePrefs?.variant||0);
