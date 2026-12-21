@@ -211,6 +211,22 @@
   #ocrOverlay .obar-bg{ width:min(280px,80%); height:8px; background:rgba(255,255,255,.15); border-radius:8px; overflow:hidden; }
   #ocrOverlay .obar{ height:100%; width:0%; background:var(--coral); transition:.15s; }
   #ocrOverlay .olabel{ font-size:.78rem; color:#cfc7ba; }
+  .tab-btn{ font-size:.86rem; white-space:nowrap; }
+  .stitch-list{ display:flex; gap:8px; overflow-x:auto; padding:10px 2px 4px; }
+  .stitch-item{ flex:none; width:96px; border:1px solid var(--line); border-radius:12px; background:var(--paper); padding:6px; position:relative; }
+  .stitch-item img{ width:100%; height:110px; object-fit:contain; background:#fff; border-radius:8px; display:block; }
+  .stitch-num{ position:absolute; top:2px; left:2px; background:var(--coral); color:#fff; font-weight:bold; font-size:.75rem; border-radius:10px; padding:1px 7px; }
+  .stitch-acts{ display:flex; justify-content:space-between; margin-top:4px; }
+  .stitch-acts .icon-btn{ padding:2px 4px; font-size:.85rem; }
+  .stitch-add{ flex:none; width:96px; min-height:150px; border:2px dashed var(--line); border-radius:12px; background:transparent; color:var(--ink-soft); font-family:inherit; font-size:.8rem; cursor:pointer; }
+  .mini-btn.on{ background:var(--coral); border-color:var(--coral); color:#fff; }
+  .seam-card{ background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:10px 12px; margin-top:10px; }
+  .seam-title{ font-weight:bold; font-size:.85rem; margin-bottom:4px; }
+  .seam-row{ display:flex; align-items:center; gap:6px; margin-top:6px; font-size:.78rem; }
+  .seam-row span.lbl{ flex:none; width:112px; color:var(--ink-soft); }
+  .seam-row input[type=range]{ flex:1; min-width:60px; accent-color:var(--coral); }
+  .seam-row .val{ flex:none; width:48px; text-align:right; color:var(--ink-soft); }
+  .seam-row .icon-btn{ flex:none; padding:2px 7px; }
   .edit-only-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 10px; padding:10px 12px;
     border:1px solid var(--line); border-radius:12px; background:var(--paper); cursor:pointer; }
   .edit-only-row.on{ border-color:var(--coral); background:#fff4f1; }
@@ -242,7 +258,8 @@
 
 <div class="tabs">
   <button class="tab-btn active" data-tab="hide">🙈 名前隠し</button>
-  <button class="tab-btn" data-tab="wm">💧 ウォーターマーク</button>
+  <button class="tab-btn" data-tab="wm">💧 透かし</button>
+  <button class="tab-btn" data-tab="stitch">🧩 つなげる</button>
 </div>
 
 <main>
@@ -357,6 +374,45 @@
     </div>
   </section>
 
+  <section id="panel-stitch" class="panel">
+    <div class="section-title">🧩 画像をつなげる・トリミング</div>
+    <p class="small-note" style="line-height:1.7;margin:0 0 8px;">スクショを順番どおりに選ぶと、重なっている部分を自動で探してつなげるよ。重なりがなければ、そのままくっつけるね。1枚だけ選べばトリミングだけもできるよ</p>
+    <div class="dropzone" id="dropzoneStitch">
+      タップして画像を選んでね（まとめて選んでOK）<br>
+      <span class="small-note">あとから追加・並べ替えもできるよ</span>
+      <input type="file" id="fileStitch" accept="image/*" multiple style="display:none;">
+    </div>
+    <div id="stitchList" class="stitch-list"></div>
+    <div id="stitchArea" style="display:none;">
+      <div class="divider"></div>
+      <label>つなげ方</label>
+      <div class="seg" id="stitchDirSeg">
+        <button type="button" class="mini-btn stitch-dir on" data-dir="v">⬇️ 上下（重なりを自動で探す）</button>
+        <button type="button" class="mini-btn stitch-dir" data-dir="h">➡️ 左右（並べるだけ）</button>
+      </div>
+      <div id="stitchSeams"></div>
+      <div class="toolbar" style="margin-top:12px;">
+        <button class="btn btn-outline" id="stitchCropBtn" type="button">✂️ トリミング</button>
+        <button class="btn btn-outline" id="stitchCropReset" type="button" style="display:none;">↺ 範囲を戻す</button>
+      </div>
+      <div class="zoomRow">
+        <button id="stitchZoomOut" type="button">－</button>
+        <span class="zlabel" id="stitchZoomLabel">100%</span>
+        <button id="stitchZoomIn" type="button">＋</button>
+        <span class="small-note" style="margin-left:4px;">縦長は小さくすると全体が見えるよ</span>
+      </div>
+      <div class="canvas-wrap" id="stitchWrap">
+        <canvas id="stitchCanvas" style="display:block;width:100%;touch-action:none;"></canvas>
+      </div>
+      <p class="small-note" id="stitchInfo" style="text-align:center;margin-top:6px;"></p>
+      <div class="toolbar">
+        <button class="btn btn-primary" id="stitchExport">⬇️ 画像を書き出す</button>
+        <button class="btn btn-outline" id="stitchToEditor">🎨 編集画面で加工する</button>
+        <button class="btn btn-outline" id="stitchClear">🗑️ 全部やり直す</button>
+      </div>
+    </div>
+  </section>
+
   <section id="backupBox" style="margin-top:14px;background:var(--white);border-radius:14px;box-shadow:var(--shadow);padding:18px;">
     <div class="section-title">🗂️ バックアップ</div>
     <p class="small-note" style="line-height:1.7;margin:0 0 8px;">登録した名前・絵文字・マイスタンプ・マイ透かし画像・プリセットをまとめてファイルに保存／復元できるよ。機種変更やブラウザを変えるときに使ってね</p>
@@ -439,6 +495,8 @@
     </div>
 
     <div class="ed-subbar" id="sub-stamp">
+      <button class="chip" id="pasteImageBtn" type="button" style="background:#e8776a;border-color:#e8776a;color:#fff;">📎 画像を貼る</button>
+      <input type="file" id="pasteImageInput" accept="image/*" style="display:none;">
       <span class="small-note" style="color:#cfc7ba;flex:none;">好きなスタンプを選んで画像をタップ→</span>
       <div id="stampChips" style="display:flex;gap:6px;align-items:center;"></div>
       <button class="chip" id="stampEmojiManage">😊 絵文字登録</button>
@@ -1820,10 +1878,11 @@ function updateSelBar(){
       <button class="chip" id="selRotL">↶ 回転</button>
       <button class="chip" id="selRotR">↷ 回転</button>
       <button class="chip" id="selDuplicate">⧉ 複製</button>
-      ${target?.type==='image'?'':'<button class="chip" id="selEditStamp">✏️ 文字/色</button>'}
+      ${target?.type==='image'?(target?.paste?'<button class="chip" id="selPasteAdjust">✨ ふち・影</button>':''):'<button class="chip" id="selEditStamp">✏️ 文字/色</button>'}
       <button class="chip" id="selDelete" style="background:#a5504a;border-color:#a5504a;">🗑️ 削除</button>
     `;
     if(document.getElementById('selEditStamp')) document.getElementById('selEditStamp').onclick = ()=> openStampEditModal(selected.id);
+    if(document.getElementById('selPasteAdjust')) document.getElementById('selPasteAdjust').onclick = ()=> openPasteAdjust(selected.id);
     document.getElementById('selRotL').onclick=()=>rotateSelected(-15);
     document.getElementById('selRotR').onclick=()=>rotateSelected(15);
     document.getElementById('selDuplicate').onclick=()=>duplicateSelected();
@@ -3579,6 +3638,719 @@ document.getElementById('importFile').addEventListener('change', async e=>{
   updateAutoHideUi(); setBrushOpacity(appData.editorPrefs.brushOpacity,false);
   toast('バックアップを読み込んだよ');
 });
+
+/* ==================== 🧩 つなげる・トリミング ==================== */
+const STITCH_MAX_PX = 16000000; /* iPhoneのブラウザで扱える画像の大きさの目安 */
+let stitchItems = [];   /* {id,name,img,url,w,h,top,bottom,auto} top/bottomはその画像の元の大きさでのカット量 */
+let stitchSeamInfo = []; /* つなぎ目ごとの自動検出結果 {found, overlap} */
+let stitchDir = 'v';
+let stitchResult = null; /* できあがり（トリミング前）のキャンバス */
+let stitchSeamPos = [];  /* できあがり上のつなぎ目の位置 */
+let stitchCrop = null;   /* {x0,y0,x1,y1}（できあがりの座標） */
+let stitchCropMode = false;
+let stitchZoom = 1;      /* 1=横幅に合わせる。小さくすると縦長の画像も全体が見える */
+let stitchBusy = false;
+
+function loadImageFromFile(file){
+  return new Promise((resolve,reject)=>{
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = ()=>resolve({img, url});
+    img.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error('load')); };
+    img.src = url;
+  });
+}
+async function addStitchFiles(files){
+  const list = [...files].filter(f=>f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name||''));
+  if(!list.length){ toast('画像ファイルを選んでね'); return; }
+  let failed = 0;
+  for(const f of list){
+    try{
+      const { img, url } = await loadImageFromFile(f);
+      stitchItems.push({ id:uid(), name:f.name||'画像', img, url, w:img.naturalWidth, h:img.naturalHeight, top:0, bottom:0 });
+    }catch(e){ failed++; }
+  }
+  if(failed) toast(`${failed}枚読み込めなかったよ`);
+  stitchCrop = null;
+  await stitchRedetect();
+}
+
+/* ---------- 重なりの自動検出 ---------- */
+/* 画像を横幅sw・縦は倍率kで縮めて、1行ずつの明るさの並びにする */
+function rowsOf(img, sw, k, y0=0, y1=null){
+  const H = img.naturalHeight, W = img.naturalWidth;
+  y1 = y1==null ? H : y1;
+  const sh = Math.max(1, Math.round((y1-y0)*k));
+  const c = document.createElement('canvas'); c.width = sw; c.height = sh;
+  const x = c.getContext('2d', { willReadFrequently:true });
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  x.drawImage(img, 0, y0, W, y1-y0, 0, 0, sw, sh);
+  const d = x.getImageData(0,0,sw,sh).data;
+  const g = new Float32Array(sw*sh);
+  for(let i=0,j=0;i<d.length;i+=4,j++) g[j] = d[i]*.299 + d[i+1]*.587 + d[i+2]*.114;
+  return { g, sw, sh };
+}
+function rowDiff(A, ra, B, rb){
+  const sw=A.sw; let s=0; const oa=ra*sw, ob=rb*sw;
+  for(let x=0;x<sw;x++){ const v=A.g[oa+x]-B.g[ob+x]; s += v<0?-v:v; }
+  return s/sw;
+}
+function rowTexture(A, r){
+  const sw=A.sw, o=r*sw; let mn=255, mx=0;
+  for(let x=0;x<sw;x++){ const v=A.g[o+x]; if(v<mn) mn=v; if(v>mx) mx=v; }
+  return mx-mn;
+}
+/* 2枚の上下のつなぎ方を探す。戻り値はそれぞれの元の大きさでの {aBottom, bTop, found, overlap} */
+function detectVerticalOverlap(a, b){
+  const SW = 200;
+  const kA = SW/a.w, kB = SW/b.w;
+  const A = rowsOf(a.img, SW, kA), B = rowsOf(b.img, SW, kB);
+  const T = 3.2;
+  /* 毎回同じ位置に写る帯（上の名前の帯・下の入力欄など） */
+  const maxBand = Math.floor(Math.min(A.sh, B.sh)*.3);
+  let hdr=0; while(hdr<maxBand && rowDiff(A,hdr,B,hdr)<T) hdr++;
+  let ftr=0; while(ftr<maxBand && rowDiff(A,A.sh-1-ftr,B,B.sh-1-ftr)<T) ftr++;
+  const aEnd = A.sh - ftr;        /* Aの中身の終わり（この行は含まない） */
+  const bStart = hdr;             /* Bの中身の始まり */
+  const bEnd = B.sh - ftr;
+  const maxK = Math.min(aEnd - hdr, bEnd - bStart);
+  const minK = 6;
+  let bestK = 0;
+  for(let k=maxK; k>=minK; k--){
+    const limit = T*k;
+    let sum=0, ok=true;
+    for(let i=0;i<k;i++){
+      sum += rowDiff(A, aEnd-k+i, B, bStart+i);
+      if(sum>limit){ ok=false; break; }
+    }
+    if(!ok) continue;
+    /* 真っ白な背景どうしが一致しただけ、を避ける：模様のある行がいくつかあること */
+    let tex=0;
+    for(let i=0;i<k && tex<3;i++) if(rowTexture(A, aEnd-k+i) > 18) tex++;
+    if(tex<3) continue;
+    bestK = k; break;
+  }
+  if(!bestK) return { found:false, aBottom:0, bTop:0, overlap:0 };
+  let aBottom = Math.round(ftr / kA);
+  let bTop = Math.round((hdr + bestK) / kB);
+  /* 下の帯（入力欄など）の境目を、元の大きさで1px単位で合わせ直す */
+  if(a.w===b.w && ftr>0){
+    try{
+      const span = Math.ceil(2/kA)+4;
+      const y0A = Math.max(0, a.h - aBottom - span), y0B = Math.max(0, b.h - aBottom - span);
+      const n = Math.min(a.h-y0A, b.h-y0B);
+      const Af = rowsOf(a.img, 320, 1, a.h-n, a.h), Bf = rowsOf(b.img, 320, 1, b.h-n, b.h);
+      let cnt=0; while(cnt<n && rowDiff(Af, Af.sh-1-cnt, Bf, Bf.sh-1-cnt) < 2.5) cnt++;
+      if(Math.abs(cnt - aBottom) <= span) aBottom = cnt;
+    }catch(e){}
+  }
+  /* 細かい位置合わせ：元の大きさで±数pxずらして一番合うところを探す */
+  try{
+    const band = 48, span = Math.ceil(2/kB)+3;
+    const aY1 = a.h - aBottom, aY0 = Math.max(0, aY1-band);
+    const wS = 320;
+    const Af = rowsOf(a.img, wS, 1, aY0, aY1);
+    let best=Infinity, bestD=0;
+    for(let dlt=-span; dlt<=span; dlt++){
+      const bY1 = bTop + dlt, bY0 = bY1 - (aY1-aY0);
+      if(bY0<0 || bY1>b.h) continue;
+      const Bf = rowsOf(b.img, wS, 1, bY0, bY1);
+      const n = Math.min(Af.sh, Bf.sh); let sum=0;
+      for(let i=0;i<n;i++) sum += rowDiff(Af, Af.sh-n+i, Bf, Bf.sh-n+i);
+      const avg = sum/Math.max(1,n);
+      if(avg<best){ best=avg; bestD=dlt; }
+    }
+    bTop = Math.max(0, Math.min(b.h-1, bTop+bestD));
+  }catch(e){ /* 細かい合わせに失敗しても、だいたいの位置でつなぐ */ }
+  return { found:true, aBottom, bTop, overlap:Math.round(bestK/kB) };
+}
+
+async function stitchRedetect(){
+  stitchSeamInfo = [];
+  stitchItems.forEach(it=>{ it.top=0; it.bottom=0; });
+  if(stitchDir==='v' && stitchItems.length>=2){
+    stitchBusy = true;
+    renderStitchList();
+    document.getElementById('stitchInfo').textContent = '重なりを探しているよ…';
+    await new Promise(r=>setTimeout(r,30));
+    for(let i=0;i<stitchItems.length-1;i++){
+      let r;
+      try{ r = detectVerticalOverlap(stitchItems[i], stitchItems[i+1]); }
+      catch(e){ console.warn(e); r = { found:false, aBottom:0, bTop:0, overlap:0 }; }
+      if(r.found){ stitchItems[i].bottom = r.aBottom; stitchItems[i+1].top = r.bTop; }
+      stitchSeamInfo[i] = r;
+      await new Promise(r2=>setTimeout(r2,0));
+    }
+    stitchBusy = false;
+    const found = stitchSeamInfo.filter(x=>x.found).length;
+    toast(found===stitchSeamInfo.length ? '重なりを見つけてつなげたよ' : found ? `${stitchSeamInfo.length}か所中${found}か所の重なりを見つけたよ。ほかはそのままつなげたよ` : '重なりが見つからなかったから、そのままつなげたよ');
+  }
+  stitchCrop = null;
+  renderStitchAll();
+}
+
+/* ---------- できあがりを作る ---------- */
+function buildStitch(){
+  if(!stitchItems.length){ stitchResult=null; return; }
+  let W, H, parts=[];
+  if(stitchDir==='v'){
+    const TW = stitchItems[0].w;
+    let y=0;
+    stitchItems.forEach(it=>{
+      const s = TW/it.w;
+      const sy0 = Math.min(it.h-1, Math.max(0, it.top));
+      const sy1 = Math.max(sy0+1, it.h - Math.max(0, it.bottom));
+      const dh = (sy1-sy0)*s;
+      parts.push({ it, sx:0, sy:sy0, sw:it.w, sh:sy1-sy0, dx:0, dy:y, dw:TW, dh });
+      y += dh;
+    });
+    W = TW; H = y;
+  } else {
+    const TH = stitchItems[0].h;
+    let x=0;
+    stitchItems.forEach(it=>{
+      const s = TH/it.h, dw = it.w*s;
+      parts.push({ it, sx:0, sy:0, sw:it.w, sh:it.h, dx:x, dy:0, dw, dh:TH });
+      x += dw;
+    });
+    W = x; H = TH;
+  }
+  /* 大きすぎるときは、扱える大きさまで縮める */
+  const sc = Math.min(1, Math.sqrt(STITCH_MAX_PX/(W*H)));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(W*sc)); c.height = Math.max(1, Math.round(H*sc));
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,c.width,c.height);
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  stitchSeamPos = [];
+  parts.forEach((p,i)=>{
+    const dx=Math.round(p.dx*sc), dy=Math.round(p.dy*sc);
+    const dx2=Math.round((p.dx+p.dw)*sc), dy2=Math.round((p.dy+p.dh)*sc);
+    ctx.drawImage(p.it.img, p.sx, p.sy, p.sw, p.sh, dx, dy, Math.max(1,dx2-dx), Math.max(1,dy2-dy));
+    if(i>0) stitchSeamPos.push(stitchDir==='v' ? dy : dx);
+  });
+  stitchResult = c;
+  stitchResult.shrunk = sc < 1;
+  if(!stitchCrop || stitchCrop.x1>c.width || stitchCrop.y1>c.height) stitchCrop = { x0:0, y0:0, x1:c.width, y1:c.height };
+}
+
+/* ---------- 表示 ---------- */
+const stitchCanvas = document.getElementById('stitchCanvas');
+function drawStitchPreview(){
+  const area = document.getElementById('stitchArea');
+  if(!stitchResult){ area.style.display='none'; return; }
+  area.style.display='block';
+  const R = stitchResult;
+  /* 表示用は横900pxまでに縮めて軽くする */
+  const ps = Math.min(1, 900/R.width);
+  stitchCanvas.width = Math.max(1, Math.round(R.width*ps));
+  stitchCanvas.height = Math.max(1, Math.round(R.height*ps));
+  stitchCanvas.previewScale = ps;
+  const ctx = stitchCanvas.getContext('2d');
+  ctx.drawImage(R, 0, 0, stitchCanvas.width, stitchCanvas.height);
+  const lw = Math.max(1.5, stitchCanvas.width/300);
+  /* つなぎ目（書き出しには入らない） */
+  if(!stitchCropMode){
+    ctx.save(); ctx.setLineDash([lw*5, lw*4]); ctx.lineWidth=lw;
+    stitchSeamPos.forEach(pos=>{
+      const v = pos*ps;
+      ctx.strokeStyle='rgba(255,255,255,.9)'; ctx.lineWidth=lw*2.2; ctx.beginPath();
+      if(stitchDir==='v'){ ctx.moveTo(0,v); ctx.lineTo(stitchCanvas.width,v); } else { ctx.moveTo(v,0); ctx.lineTo(v,stitchCanvas.height); }
+      ctx.stroke();
+      ctx.strokeStyle='rgba(232,119,106,.95)'; ctx.lineWidth=lw; ctx.stroke();
+    });
+    ctx.restore();
+  }
+  /* トリミング範囲 */
+  const c = stitchCrop;
+  if(c && (stitchCropMode || c.x0>0 || c.y0>0 || c.x1<R.width || c.y1<R.height)){
+    const x0=c.x0*ps, y0=c.y0*ps, x1=c.x1*ps, y1=c.y1*ps;
+    ctx.save();
+    ctx.fillStyle='rgba(30,24,20,.55)';
+    ctx.fillRect(0,0,stitchCanvas.width,y0);
+    ctx.fillRect(0,y1,stitchCanvas.width,stitchCanvas.height-y1);
+    ctx.fillRect(0,y0,x0,y1-y0);
+    ctx.fillRect(x1,y0,stitchCanvas.width-x1,y1-y0);
+    if(stitchCropMode){
+      ctx.strokeStyle='#ffffff'; ctx.lineWidth=lw*1.5; ctx.strokeRect(x0,y0,x1-x0,y1-y0);
+      /* 辺のつまみ */
+      const hl = Math.max(28, Math.min(x1-x0, y1-y0)*.25), ht = lw*5;
+      ctx.fillStyle='#e8776a'; ctx.strokeStyle='#fff'; ctx.lineWidth=lw;
+      const bars = [
+        [(x0+x1)/2-hl/2, y0-ht/2, hl, ht], [(x0+x1)/2-hl/2, y1-ht/2, hl, ht],
+        [x0-ht/2, (y0+y1)/2-hl/2, ht, hl], [x1-ht/2, (y0+y1)/2-hl/2, ht, hl],
+      ];
+      bars.forEach(b=>{ ctx.fillRect(...b); ctx.strokeRect(...b); });
+    }
+    ctx.restore();
+  }
+  applyStitchZoom();
+  const outW = Math.round(c ? c.x1-c.x0 : R.width), outH = Math.round(c ? c.y1-c.y0 : R.height);
+  document.getElementById('stitchInfo').textContent =
+    `できあがり：${outW} × ${outH}px` + (R.shrunk ? '（大きすぎたので少し縮めたよ）' : '') +
+    (stitchCropMode ? '　辺のつまみや枠の端をドラッグして範囲を決めてね' : '');
+}
+function applyStitchZoom(){
+  stitchCanvas.style.width = (stitchZoom*100)+'%';
+  stitchCanvas.style.margin = stitchZoom<1 ? '0 auto' : '0';
+  document.getElementById('stitchZoomLabel').textContent = Math.round(stitchZoom*100)+'%';
+}
+function renderStitchList(){
+  const wrap = document.getElementById('stitchList');
+  if(!stitchItems.length){ wrap.innerHTML=''; return; }
+  wrap.innerHTML = stitchItems.map((it,i)=>`
+    <div class="stitch-item">
+      <img src="${it.url}" alt="">
+      <span class="stitch-num">${i+1}</span>
+      <div class="stitch-acts">
+        <button class="icon-btn" data-st="left" data-id="${it.id}" ${i===0||stitchBusy?'disabled':''} title="前へ">${stitchDir==='v'?'⬆️':'⬅️'}</button>
+        <button class="icon-btn" data-st="right" data-id="${it.id}" ${i===stitchItems.length-1||stitchBusy?'disabled':''} title="後ろへ">${stitchDir==='v'?'⬇️':'➡️'}</button>
+        <button class="icon-btn" data-st="del" data-id="${it.id}" ${stitchBusy?'disabled':''} title="外す">✕</button>
+      </div>
+    </div>`).join('') + `<button class="stitch-add" id="stitchAddMore" type="button">＋<br>画像を追加</button>`;
+}
+function renderStitchSeams(){
+  const box = document.getElementById('stitchSeams');
+  if(stitchDir!=='v' || stitchItems.length<2){ box.innerHTML=''; return; }
+  box.innerHTML = stitchItems.slice(0,-1).map((a,i)=>{
+    const b = stitchItems[i+1], info = stitchSeamInfo[i];
+    const st = info?.found ? '✅ 重なりを見つけてつなげたよ' : '⚠️ 重なりがなかったから、そのままつなげたよ';
+    const row = (key, it, label)=>`
+      <div class="seam-row">
+        <span class="lbl">${label}</span>
+        <button class="icon-btn" data-seam="${key}" data-i="${i}" data-d="-1" type="button">－</button>
+        <input type="range" min="0" max="${Math.floor(it.h*.9)}" value="${key==='a'?a.bottom:b.top}" data-seamr="${key}" data-i="${i}">
+        <button class="icon-btn" data-seam="${key}" data-i="${i}" data-d="1" type="button">＋</button>
+        <span class="val">${key==='a'?a.bottom:b.top}px</span>
+      </div>`;
+    return `<div class="seam-card">
+      <div class="seam-title">つなぎ目 ${i+1}（${i+1}枚目 → ${i+2}枚目）</div>
+      <div class="small-note">${st}。ズレていたら下で調整してね</div>
+      ${row('a', a, `${i+1}枚目の下を削る`)}
+      ${row('b', b, `${i+2}枚目の上を削る`)}
+    </div>`;
+  }).join('');
+}
+function renderStitchAll(){
+  renderStitchList();
+  document.querySelectorAll('.stitch-dir').forEach(b=>b.classList.toggle('on', b.dataset.dir===stitchDir));
+  renderStitchSeams();
+  buildStitch();
+  drawStitchPreview();
+}
+let stitchRebuildTimer = null;
+function scheduleStitchRebuild(){
+  clearTimeout(stitchRebuildTimer);
+  stitchRebuildTimer = setTimeout(()=>{ buildStitch(); drawStitchPreview(); }, 60);
+}
+
+/* ---------- 操作 ---------- */
+const dzStitch = document.getElementById('dropzoneStitch');
+dzStitch.addEventListener('click', ()=>document.getElementById('fileStitch').click());
+dzStitch.addEventListener('dragover', e=>{ e.preventDefault(); dzStitch.classList.add('drag'); });
+dzStitch.addEventListener('dragleave', ()=>dzStitch.classList.remove('drag'));
+dzStitch.addEventListener('drop', e=>{ e.preventDefault(); dzStitch.classList.remove('drag'); if(e.dataTransfer?.files?.length) addStitchFiles(e.dataTransfer.files); });
+document.getElementById('fileStitch').addEventListener('change', e=>{
+  const files = e.target.files; if(files?.length) addStitchFiles([...files]);
+  e.target.value='';
+});
+document.getElementById('stitchList').addEventListener('click', async e=>{
+  if(e.target.closest('#stitchAddMore')){ document.getElementById('fileStitch').click(); return; }
+  const b = e.target.closest('[data-st]'); if(!b || stitchBusy) return;
+  const i = stitchItems.findIndex(x=>x.id===b.dataset.id); if(i<0) return;
+  const act = b.dataset.st;
+  if(act==='left' && i>0){ [stitchItems[i-1],stitchItems[i]]=[stitchItems[i],stitchItems[i-1]]; await stitchRedetect(); }
+  else if(act==='right' && i<stitchItems.length-1){ [stitchItems[i+1],stitchItems[i]]=[stitchItems[i],stitchItems[i+1]]; await stitchRedetect(); }
+  else if(act==='del'){
+    const ok = await confirmModal(`${i+1}枚目の画像を外す？`, '外す');
+    if(!ok) return;
+    URL.revokeObjectURL(stitchItems[i].url);
+    stitchItems.splice(i,1);
+    await stitchRedetect();
+  }
+});
+document.querySelectorAll('.stitch-dir').forEach(b=>b.addEventListener('click', async ()=>{
+  if(stitchBusy || stitchDir===b.dataset.dir) return;
+  stitchDir = b.dataset.dir;
+  await stitchRedetect();
+}));
+function setSeamValue(key, i, v){
+  const it = key==='a' ? stitchItems[i] : stitchItems[i+1];
+  if(!it) return;
+  v = Math.max(0, Math.min(Math.floor(it.h*.9), Math.round(v)));
+  if(key==='a') it.bottom=v; else it.top=v;
+  const card = document.querySelectorAll('.seam-card')[i];
+  if(card){
+    const r = card.querySelector(`[data-seamr="${key}"]`); if(r){ r.value=v; r.parentElement.querySelector('.val').textContent=v+'px'; }
+  }
+  stitchCrop = null;
+  scheduleStitchRebuild();
+}
+document.getElementById('stitchSeams').addEventListener('input', e=>{
+  const r = e.target.closest('[data-seamr]'); if(!r) return;
+  setSeamValue(r.dataset.seamr, +r.dataset.i, +r.value);
+});
+document.getElementById('stitchSeams').addEventListener('click', e=>{
+  const b = e.target.closest('[data-seam]'); if(!b) return;
+  const i=+b.dataset.i, key=b.dataset.seam;
+  const it = key==='a' ? stitchItems[i] : stitchItems[i+1];
+  setSeamValue(key, i, (key==='a'?it.bottom:it.top) + (+b.dataset.d));
+});
+const STITCH_ZOOMS=[0.2,0.3,0.5,0.75,1,1.5,2,3,4];
+function stepStitchZoom(dir){
+  let i = STITCH_ZOOMS.findIndex(z=>z>=stitchZoom-1e-6); if(i<0) i=STITCH_ZOOMS.length-1;
+  i = Math.max(0, Math.min(STITCH_ZOOMS.length-1, i+dir));
+  stitchZoom = STITCH_ZOOMS[i]; applyStitchZoom();
+}
+document.getElementById('stitchZoomIn').addEventListener('click', ()=>stepStitchZoom(1));
+document.getElementById('stitchZoomOut').addEventListener('click', ()=>stepStitchZoom(-1));
+document.getElementById('stitchCropBtn').addEventListener('click', ()=>{
+  stitchCropMode = !stitchCropMode;
+  const b = document.getElementById('stitchCropBtn');
+  b.classList.toggle('btn-primary', stitchCropMode); b.classList.toggle('btn-outline', !stitchCropMode);
+  b.textContent = stitchCropMode ? '✅ トリミング完了' : '✂️ トリミング';
+  document.getElementById('stitchCropReset').style.display = stitchCropMode ? '' : 'none';
+  if(stitchCropMode) toast('枠の辺をドラッグして、残したい範囲にしてね');
+  drawStitchPreview();
+});
+document.getElementById('stitchCropReset').addEventListener('click', ()=>{
+  if(!stitchResult) return;
+  stitchCrop = { x0:0, y0:0, x1:stitchResult.width, y1:stitchResult.height };
+  drawStitchPreview();
+});
+
+/* プレビュー上の指の操作：トリミング中は辺をつまんで動かす。それ以外の場所は1本指で枠の中をスクロール */
+let stitchPtr = null;
+function stitchPointToResult(e){
+  const r = stitchCanvas.getBoundingClientRect();
+  const ps = stitchCanvas.previewScale||1;
+  return {
+    x: (e.clientX - r.left) * (stitchCanvas.width / r.width) / ps,
+    y: (e.clientY - r.top) * (stitchCanvas.height / r.height) / ps,
+    perPx: (stitchCanvas.width / r.width) / ps, /* 画面1pxあたりのできあがりpx */
+  };
+}
+stitchCanvas.addEventListener('pointerdown', e=>{
+  if(!stitchResult) return;
+  stitchCanvas.setPointerCapture?.(e.pointerId);
+  const p = stitchPointToResult(e);
+  if(stitchCropMode && stitchCrop){
+    const tol = 26*p.perPx, c = stitchCrop;
+    const inY = p.y>=c.y0-tol && p.y<=c.y1+tol, inX = p.x>=c.x0-tol && p.x<=c.x1+tol;
+    const edges = [];
+    if(inX && Math.abs(p.y-c.y0)<=tol) edges.push('y0');
+    if(inX && Math.abs(p.y-c.y1)<=tol) edges.push('y1');
+    if(inY && Math.abs(p.x-c.x0)<=tol) edges.push('x0');
+    if(inY && Math.abs(p.x-c.x1)<=tol) edges.push('x1');
+    if(edges.length){ stitchPtr = { mode:'crop', edges, start:p, orig:{...c} }; return; }
+  }
+  const wrap = document.getElementById('stitchWrap');
+  stitchPtr = { mode:'pan', x:e.clientX, y:e.clientY };
+});
+stitchCanvas.addEventListener('pointermove', e=>{
+  if(!stitchPtr) return;
+  e.preventDefault();
+  if(stitchPtr.mode==='crop'){
+    const p = stitchPointToResult(e), o = stitchPtr.orig, c = stitchCrop, R = stitchResult;
+    const minS = 20;
+    const dx = p.x - stitchPtr.start.x, dy = p.y - stitchPtr.start.y;
+    stitchPtr.edges.forEach(k=>{
+      if(k==='x0') c.x0 = Math.max(0, Math.min(o.x0+dx, c.x1-minS));
+      if(k==='x1') c.x1 = Math.min(R.width, Math.max(o.x1+dx, c.x0+minS));
+      if(k==='y0') c.y0 = Math.max(0, Math.min(o.y0+dy, c.y1-minS));
+      if(k==='y1') c.y1 = Math.min(R.height, Math.max(o.y1+dy, c.y0+minS));
+    });
+    if(!stitchPtr.raf){ stitchPtr.raf = requestAnimationFrame(()=>{ if(stitchPtr) stitchPtr.raf=null; drawStitchPreview(); }); }
+    return;
+  }
+  const wrap = document.getElementById('stitchWrap');
+  const dx = e.clientX-stitchPtr.x, dy = e.clientY-stitchPtr.y;
+  stitchPtr.x = e.clientX; stitchPtr.y = e.clientY;
+  const t0 = wrap.scrollTop;
+  wrap.scrollLeft -= dx; wrap.scrollTop -= dy;
+  const restY = -dy - (wrap.scrollTop - t0);
+  if(Math.abs(restY)>0.5) window.scrollBy(0, restY);
+});
+function endStitchPtr(){
+  if(stitchPtr?.mode==='crop'){ const c=stitchCrop; ['x0','y0','x1','y1'].forEach(k=>c[k]=Math.round(c[k])); drawStitchPreview(); }
+  stitchPtr = null;
+}
+stitchCanvas.addEventListener('pointerup', endStitchPtr);
+stitchCanvas.addEventListener('pointercancel', endStitchPtr);
+
+function stitchOutputCanvas(){
+  if(!stitchResult) return null;
+  const c = stitchCrop || { x0:0, y0:0, x1:stitchResult.width, y1:stitchResult.height };
+  const w = Math.max(1, Math.round(c.x1-c.x0)), h = Math.max(1, Math.round(c.y1-c.y0));
+  const out = document.createElement('canvas'); out.width=w; out.height=h;
+  out.getContext('2d').drawImage(stitchResult, c.x0, c.y0, w, h, 0, 0, w, h);
+  return out;
+}
+document.getElementById('stitchExport').addEventListener('click', ()=>{
+  const out = stitchOutputCanvas(); if(!out) return;
+  showResultModal(out, 'stitch_'+Date.now()+'.png');
+});
+document.getElementById('stitchToEditor').addEventListener('click', async ()=>{
+  const out = stitchOutputCanvas(); if(!out) return;
+  try{
+    await openEditor(out.toDataURL('image/png'), null);
+  }catch(e){ toast('編集画面を開けなかったよ…'); }
+});
+document.getElementById('stitchClear').addEventListener('click', async ()=>{
+  if(!stitchItems.length) return;
+  const ok = await confirmModal('選んだ画像とつなぎ方を全部リセットする？（元の画像は消えないよ）', 'リセット');
+  if(!ok) return;
+  stitchItems.forEach(it=>URL.revokeObjectURL(it.url));
+  stitchItems=[]; stitchSeamInfo=[]; stitchResult=null; stitchCrop=null; stitchCropMode=false; stitchZoom=1;
+  const b=document.getElementById('stitchCropBtn'); b.classList.remove('btn-primary'); b.classList.add('btn-outline'); b.textContent='✂️ トリミング';
+  document.getElementById('stitchCropReset').style.display='none';
+  renderStitchAll();
+  toast('リセットしたよ');
+});
+
+
+/* ==================== 📎 画像を貼る（切り抜き・ふちぼかし・角丸・影） ==================== */
+const PASTE_MAX_SIDE = 1600;
+const PASTE_DEFAULTS = { feather:25, radius:15, shadow:false };
+
+function pasteShadowPad(m){ const blur=Math.max(6,m*.06), off=Math.max(2,m*.025); return Math.ceil(blur*1.6+off); }
+/* 切り抜いた画像に、ふちぼかし・角丸・影をつけたキャンバスを作る */
+function bakePaste(src, opt){
+  const w = src.width, h = src.height, m = Math.min(w,h);
+  const r = Math.min(m/2, (opt.radius||0)/100 * m/2);
+  const f = Math.max(0, (opt.feather||0)/100 * m*.3);
+  const body = document.createElement('canvas'); body.width=w; body.height=h;
+  const bx = body.getContext('2d', { willReadFrequently:true });
+  bx.drawImage(src,0,0);
+  const id = bx.getImageData(0,0,w,h), d = id.data;
+  const hx = w/2, hy = h/2;
+  for(let y=0;y<h;y++){
+    const py = Math.abs(y+.5-hy) - (hy - r);
+    for(let x=0;x<w;x++){
+      const px = Math.abs(x+.5-hx) - (hx - r);
+      /* 角丸四角のふちまでの距離（内側がマイナス） */
+      const ox = px>0?px:0, oy = py>0?py:0;
+      const dist = Math.sqrt(ox*ox+oy*oy) + Math.min(Math.max(px,py),0) - r;
+      let a;
+      if(f<=0.5) a = Math.max(0, Math.min(1, .5 - dist));
+      else { let t = Math.max(0, Math.min(1, -dist/f)); a = t*t*(3-2*t); }
+      if(a<1){ const i=(y*w+x)*4+3; d[i] = d[i]*a; }
+    }
+  }
+  bx.putImageData(id,0,0);
+  if(!opt.shadow) return body;
+  /* ふわっとした影：まわりに余白を作って、少し下にずらしてぼかす */
+  const blur = Math.max(6, m*.06), off = Math.max(2, m*.025);
+  const pad = pasteShadowPad(m);
+  const out = document.createElement('canvas'); out.width=w+pad*2; out.height=h+pad*2;
+  const ox2 = out.getContext('2d');
+  ox2.shadowColor = 'rgba(40,30,25,.32)';
+  ox2.shadowBlur = blur; ox2.shadowOffsetY = off;
+  ox2.drawImage(body, pad, pad);
+  return out;
+}
+function canvasFromImage(img, sx, sy, sw, sh){
+  const sc = Math.min(1, PASTE_MAX_SIDE/Math.max(sw,sh));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(sw*sc)); c.height = Math.max(1, Math.round(sh*sc));
+  const x = c.getContext('2d'); x.imageSmoothingQuality='high';
+  x.drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return c;
+}
+
+/* 貼る画像の調整画面。crop=trueなら切り抜きから。onDone(croppedCanvas, opt, registerFlag) */
+function openPasteModal({ img, crop=true, opt, isNew=true, onDone }){
+  const o = { ...PASTE_DEFAULTS, ...(opt||{}) };
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+  const cr = { x0:0, y0:0, x1:W, y1:H };
+  const m = showModal(`
+    <h3>${isNew?'📎 画像を貼る':'✨ ふち・影を調整'}</h3>
+    ${crop?`<p class="small-note" style="margin:0 0 6px;">枠の辺や角をドラッグして、貼りたい部分を選んでね（枠の中をドラッグすると移動できるよ）</p>
+    <div style="text-align:center;background:#e8e2d5;border-radius:10px;padding:6px;">
+      <canvas id="pcCrop" style="max-width:100%;max-height:40vh;width:auto;height:auto;touch-action:none;display:inline-block;vertical-align:top;"></canvas>
+    </div>`:''}
+    <label style="margin-top:10px;">ふちぼかし <span id="pcFeatherV" class="small-note"></span></label>
+    <input type="range" id="pcFeather" min="0" max="100" value="${o.feather}">
+    <label>角丸 <span id="pcRadiusV" class="small-note"></span></label>
+    <input type="range" id="pcRadius" min="0" max="100" value="${o.radius}">
+    <label style="display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;">
+      <input type="checkbox" id="pcShadow" ${o.shadow?'checked':''} style="width:auto;margin:0;"> ふわっと影をつける
+    </label>
+    <label style="margin-top:10px;">できあがり</label>
+    <div style="text-align:center;border-radius:10px;padding:8px;background-color:#fff;background-image:linear-gradient(45deg,#eee 25%,transparent 25%,transparent 75%,#eee 75%),linear-gradient(45deg,#eee 25%,transparent 25%,transparent 75%,#eee 75%);background-size:14px 14px;background-position:0 0,7px 7px;">
+      <canvas id="pcPreview" style="max-width:100%;max-height:22vh;width:auto;height:auto;display:inline-block;"></canvas>
+    </div>
+    ${isNew?`<label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;">
+      <input type="checkbox" id="pcRegister" style="width:auto;margin:0;"> マイスタンプにも登録する
+    </label>`:''}
+    <div class="modal-actions">
+      <button class="btn btn-outline" id="pcCancel">キャンセル</button>
+      <button class="btn btn-primary" id="pcOk">${isNew?'貼る':'決定'}</button>
+    </div>
+  `);
+  const cropCv = document.getElementById('pcCrop');
+  const prev = document.getElementById('pcPreview');
+  /* 切り抜き画面は軽くするため縮小表示 */
+  const ds = Math.min(1, 900/Math.max(W,H));
+  if(cropCv){ cropCv.width = Math.max(1,Math.round(W*ds)); cropCv.height = Math.max(1,Math.round(H*ds)); }
+  const readOpt = ()=>({
+    feather:+document.getElementById('pcFeather').value,
+    radius:+document.getElementById('pcRadius').value,
+    shadow:document.getElementById('pcShadow').checked,
+  });
+  const drawCrop = ()=>{
+    if(!cropCv) return;
+    const x = cropCv.getContext('2d');
+    x.clearRect(0,0,cropCv.width,cropCv.height);
+    x.drawImage(img,0,0,cropCv.width,cropCv.height);
+    const x0=cr.x0*ds, y0=cr.y0*ds, x1=cr.x1*ds, y1=cr.y1*ds;
+    x.fillStyle='rgba(30,24,20,.55)';
+    x.fillRect(0,0,cropCv.width,y0); x.fillRect(0,y1,cropCv.width,cropCv.height-y1);
+    x.fillRect(0,y0,x0,y1-y0); x.fillRect(x1,y0,cropCv.width-x1,y1-y0);
+    const lw = Math.max(2, cropCv.width/250);
+    x.strokeStyle='#fff'; x.lineWidth=lw; x.strokeRect(x0,y0,x1-x0,y1-y0);
+    const hs = lw*5;
+    x.fillStyle='#e8776a';
+    [[x0,y0],[x1,y0],[x0,y1],[x1,y1]].forEach(([a,b])=>{ x.beginPath(); x.arc(a,b,hs,0,Math.PI*2); x.fill(); x.strokeStyle='#fff'; x.lineWidth=lw; x.stroke(); });
+  };
+  let previewTimer=null;
+  const cropped = ()=> canvasFromImage(img, cr.x0, cr.y0, Math.max(1,cr.x1-cr.x0), Math.max(1,cr.y1-cr.y0));
+  const drawPreview = ()=>{
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(()=>{
+      if(!document.getElementById('pcFeather')) return; /* もう閉じていたら何もしない */
+      const op = readOpt();
+      document.getElementById('pcFeatherV').textContent = op.feather ? op.feather+'%' : 'なし';
+      document.getElementById('pcRadiusV').textContent = op.radius ? op.radius+'%' : 'なし';
+      /* プレビューは小さめで作って軽くする */
+      const c = cropped();
+      const ps = Math.min(1, 420/Math.max(c.width,c.height));
+      const small = document.createElement('canvas'); small.width=Math.max(1,Math.round(c.width*ps)); small.height=Math.max(1,Math.round(c.height*ps));
+      small.getContext('2d').drawImage(c,0,0,small.width,small.height);
+      const baked = bakePaste(small, op);
+      prev.width = baked.width; prev.height = baked.height;
+      const px = prev.getContext('2d'); px.clearRect(0,0,prev.width,prev.height); px.drawImage(baked,0,0);
+    }, 40);
+  };
+  ['pcFeather','pcRadius','pcShadow'].forEach(id=>document.getElementById(id).addEventListener('input', drawPreview));
+  document.getElementById('pcShadow').addEventListener('change', drawPreview);
+
+  if(cropCv){
+    let drag=null;
+    const pt = (e)=>{ const r=cropCv.getBoundingClientRect(); const k=cropCv.width/r.width/ds; return { x:(e.clientX-r.left)*k, y:(e.clientY-r.top)*k, tol:24*k }; };
+    cropCv.addEventListener('pointerdown', e=>{
+      cropCv.setPointerCapture?.(e.pointerId);
+      const p = pt(e), t=p.tol, edges=[];
+      const inY = p.y>=cr.y0-t && p.y<=cr.y1+t, inX = p.x>=cr.x0-t && p.x<=cr.x1+t;
+      if(inY && Math.abs(p.x-cr.x0)<=t) edges.push('x0');
+      if(inY && Math.abs(p.x-cr.x1)<=t) edges.push('x1');
+      if(inX && Math.abs(p.y-cr.y0)<=t) edges.push('y0');
+      if(inX && Math.abs(p.y-cr.y1)<=t) edges.push('y1');
+      if(edges.length) drag={ edges, s:p, o:{...cr} };
+      else if(p.x>cr.x0 && p.x<cr.x1 && p.y>cr.y0 && p.y<cr.y1) drag={ edges:['move'], s:p, o:{...cr} };
+      else {
+        /* 枠の外から新しく囲み直す */
+        cr.x0=cr.x1=Math.max(0,Math.min(W,p.x)); cr.y0=cr.y1=Math.max(0,Math.min(H,p.y));
+        drag={ edges:['x1','y1'], s:p, o:{...cr} };
+      }
+    });
+    cropCv.addEventListener('pointermove', e=>{
+      if(!drag) return; e.preventDefault();
+      const p = pt(e), dx=p.x-drag.s.x, dy=p.y-drag.s.y, o=drag.o, minS=12;
+      if(drag.edges[0]==='move'){
+        const w=o.x1-o.x0, h=o.y1-o.y0;
+        cr.x0=Math.max(0,Math.min(W-w,o.x0+dx)); cr.y0=Math.max(0,Math.min(H-h,o.y0+dy)); cr.x1=cr.x0+w; cr.y1=cr.y0+h;
+      } else drag.edges.forEach(k=>{
+        if(k==='x0') cr.x0=Math.max(0,Math.min(o.x0+dx, cr.x1-minS));
+        if(k==='x1') cr.x1=Math.min(W,Math.max(o.x1+dx, cr.x0+minS));
+        if(k==='y0') cr.y0=Math.max(0,Math.min(o.y0+dy, cr.y1-minS));
+        if(k==='y1') cr.y1=Math.min(H,Math.max(o.y1+dy, cr.y0+minS));
+      });
+      drawCrop();
+    });
+    const end=()=>{
+      if(!drag) return; drag=null;
+      if(cr.x1-cr.x0<12 || cr.y1-cr.y0<12){ cr.x0=0; cr.y0=0; cr.x1=W; cr.y1=H; }
+      ['x0','y0','x1','y1'].forEach(k=>cr[k]=Math.round(cr[k]));
+      drawCrop(); drawPreview();
+    };
+    cropCv.addEventListener('pointerup', end);
+    cropCv.addEventListener('pointercancel', end);
+  }
+  drawCrop(); drawPreview();
+  document.getElementById('pcCancel').onclick=()=>{ clearTimeout(previewTimer); m.close(); };
+  document.getElementById('pcOk').onclick=()=>{
+    clearTimeout(previewTimer);
+    const op = readOpt();
+    const reg = !!document.getElementById('pcRegister')?.checked;
+    const c = cropped();
+    m.close();
+    onDone(c, op, reg);
+  };
+}
+
+/* 貼った画像をスタンプとして置く（元の切り抜きと設定も持たせて、あとから調整できるように） */
+function placePastedStamp(croppedCanvas, opt, register){
+  const baked = bakePaste(croppedCanvas, opt);
+  const src = baked.toDataURL('image/png');
+  const orig = croppedCanvas.toDataURL('image/png');
+  checkpoint();
+  const holderW = edHolder.clientWidth, holderH = edHolder.clientHeight;
+  const center = screenToImg(holderW/2, holderH/2);
+  const ratio = baked.width/baked.height;
+  let w = Math.min(baseImg.naturalWidth*.6, (holderW*.6)/view.scale), h = w/ratio;
+  const maxH = (holderH*.6)/view.scale;
+  if(h>maxH){ h=maxH; w=h*ratio; }
+  const st = normalizeStamp({ id:uid(), type:'image', src, x:center.x, y:center.y, width:w, height:h, angle:0, paste:{ orig, ...opt } });
+  edState.stamps.push(st);
+  setTool('move');
+  selected = { type:'stamp', id:st.id };
+  updateSelBar(); requestRender(); scheduleProjectSave();
+  if(register){
+    if(appData.customStamps.length>=12){ toast('貼ったよ。マイスタンプは12個までだから登録はできなかったよ'); return; }
+    const sc = Math.min(1, 512/Math.max(baked.width, baked.height));
+    const c = document.createElement('canvas'); c.width=Math.max(1,Math.round(baked.width*sc)); c.height=Math.max(1,Math.round(baked.height*sc));
+    c.getContext('2d').drawImage(baked,0,0,c.width,c.height);
+    const data = c.toDataURL('image/png');
+    const item = { id:uid(), name:'貼った画像', src:data, ratio:c.width/c.height };
+    appData.customStamps.push(item);
+    if(!saveData()){ appData.customStamps.pop(); toast('貼ったよ。マイスタンプへの登録は容量の都合でできなかったよ'); return; }
+    renderStampChips();
+    toast('貼ったよ。マイスタンプにも登録したよ');
+  } else {
+    toast('貼ったよ。ドラッグで移動、選択バーで大きさや回転を変えられるよ');
+  }
+}
+document.getElementById('pasteImageBtn').addEventListener('click', ()=>document.getElementById('pasteImageInput').click());
+document.getElementById('pasteImageInput').addEventListener('change', async e=>{
+  const file = e.target.files?.[0]; e.target.value=''; if(!file) return;
+  try{
+    const { img, url } = await loadImageFromFile(file);
+    openPasteModal({ img, crop:true, isNew:true, onDone:(c,op,reg)=>{ placePastedStamp(c,op,reg); URL.revokeObjectURL(url); } });
+  }catch(err){ toast('画像を読み込めなかったよ'); }
+});
+/* 選択バーの「ふち・影」からの調整 */
+async function openPasteAdjust(id){
+  const st = edState.stamps.find(s=>s.id===id);
+  if(!st?.paste?.orig) return;
+  const img = await loadImage(st.paste.orig).catch(()=>null);
+  if(!img){ toast('元の画像が読み込めなかったよ'); return; }
+  openPasteModal({ img, crop:false, isNew:false, opt:st.paste, onDone:(c,op)=>{
+    const baked = bakePaste(c, op);
+    checkpoint();
+    /* 影の有無で余白が変わるので、見た目の大きさがそろうように調整 */
+    const m0 = Math.min(c.width, c.height);
+    const oldW = c.width + (st.paste.shadow ? pasteShadowPad(m0)*2 : 0);
+    const k = st.width / oldW; /* 元の画像1pxが、画面上で何pxか */
+    st.src = baked.toDataURL('image/png');
+    st.width = baked.width * k;
+    st.height = baked.height * k;
+    st.paste = { orig: st.paste.orig, ...op };
+    requestRender(); scheduleProjectSave(); updateSelBar();
+    toast('調整したよ');
+  }});
+}
+
 </script>
 </body>
 </html>
