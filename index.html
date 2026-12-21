@@ -410,6 +410,7 @@
       </select>
       <button class="chip" id="shapeDashBtn" type="button" style="display:none;">━ 実線</button>
       <button class="chip" id="shapeFillBtn" type="button" style="display:none;">▢ 枠だけ</button>
+      <button class="chip" id="brushOutlineBtn" type="button" title="線のまわりのフチ（なし→白→黒）">フチなし</button>
       <button class="chip" id="brushRulerBtn" type="button" title="フリーハンドと定規（まっすぐ）を切り替え">〰️ フリーハンド</button>
       <select id="brushTapeVariant" style="display:none;max-width:170px;"></select>
       <input type="color" id="brushColor" value="#fff176">
@@ -421,6 +422,11 @@
     </div>
 
     <div class="ed-subbar" id="sub-mosaic">
+      <select id="mosaicMode" style="max-width:150px;">
+        <option value="line">なぞる</option>
+        <option value="rect">四角で範囲</option>
+        <option value="ellipse">丸で範囲</option>
+      </select>
       <button class="chip" id="mosaicRulerBtn" type="button" title="フリーハンドと定規（まっすぐ）を切り替え">〰️ フリーハンド</button>
       <select id="mosaicKind">
         <option value="mosaic">モザイク</option>
@@ -659,6 +665,9 @@ function updateTapeVariantUi(){
   if(ruler) ruler.style.display = shape ? 'none' : '';
 }
 function isShapeKind(kind){ return typeof kind==='string' && kind.startsWith('shape-'); }
+/* 図形、またはモザイクの範囲（四角・丸）＝角でつまむタイプ */
+function isAreaOp(op){ return !!op && op.t==='stroke' && (isShapeKind(op.kind) || !!op.area); }
+function areaKindOf(op){ return op.area ? (op.area==='ellipse' ? 'shape-ellipse' : 'shape-rect') : op.kind; }
 function styleUsesColor(kind){
   return !['stars','tape-watercolor','tape-stars'].includes(kind);
 }
@@ -1026,7 +1035,52 @@ function drawSingleTextureTape(ctx, img, points, width){
 }
 /* 透明度つきで描く：一度別キャンバスに描いてから、まとめて透かして重ねる（重なりがムラにならないように） */
 let opacityLayer = null;
+/* 線のまわりにフチ（白／黒）をつける。線の外側だけに描くので、透ける線は透けたまま */
+let outlineLayerA = null, outlineLayerB = null;
+function strokeVisualWidth(s){
+  const w=Math.max(2,s.width||18);
+  if(isShapeKind(s.kind)) return shapeLineWidth(w);
+  if(s.kind==='arrow') return Math.max(2, w*.36);
+  return w;
+}
+function drawStrokeOutline(ctx, s){
+  const pts=s.points||[]; if(!pts.length) return;
+  const ew=strokeVisualWidth(s);
+  const r=Math.max(2.5, Math.min(14, ew*.2+2));
+  const reach=Math.max(2,s.width||18)*1.4 + r + 6;
+  const xs=pts.map(p=>p.x), ys=pts.map(p=>p.y);
+  const x0=Math.floor(Math.min(...xs)-reach), y0=Math.floor(Math.min(...ys)-reach);
+  const W=Math.max(1,Math.ceil(Math.max(...xs)+reach)-x0), H=Math.max(1,Math.ceil(Math.max(...ys)+reach)-y0);
+  if(!outlineLayerA){ outlineLayerA=document.createElement('canvas'); outlineLayerB=document.createElement('canvas'); }
+  [outlineLayerA, outlineLayerB].forEach(c=>{ if(c.width<W) c.width=W; if(c.height<H) c.height=H; });
+  const a=outlineLayerA.getContext('2d'), b=outlineLayerB.getContext('2d');
+  a.setTransform(1,0,0,1,0,0); a.clearRect(0,0,outlineLayerA.width,outlineLayerA.height);
+  b.setTransform(1,0,0,1,0,0); b.clearRect(0,0,outlineLayerB.width,outlineLayerB.height);
+  a.translate(-x0,-y0);
+  drawDecorativeStrokeRaw(a, { ...s, opacity:1 });
+  a.setTransform(1,0,0,1,0,0);
+  /* 透ける線（マーカーなど）でもくっきりした形になるよう、自分自身を重ねて濃くする */
+  a.globalCompositeOperation='source-over';
+  for(let i=0;i<6;i++) a.drawImage(outlineLayerA, 0,0);
+  /* 形をまわりに少しずつずらして重ね、ふくらませる */
+  const steps=16;
+  for(const rr of [r, r*.55]){
+    for(let i=0;i<steps;i++){
+      const t=i/steps*Math.PI*2;
+      b.drawImage(outlineLayerA, 0,0,W,H, Math.cos(t)*rr, Math.sin(t)*rr, W,H);
+    }
+  }
+  b.globalCompositeOperation='source-in';
+  b.fillStyle = s.outline==='dark' ? '#3a3229' : '#ffffff';
+  b.fillRect(0,0,W,H);
+  /* 線そのものの部分はくり抜く */
+  b.globalCompositeOperation='destination-out';
+  b.drawImage(outlineLayerA, 0,0,W,H, 0,0,W,H);
+  b.globalCompositeOperation='source-over';
+  ctx.drawImage(outlineLayerB, 0,0,W,H, x0,y0,W,H);
+}
 function drawDecorativeStroke(ctx,s){
+  if(s.outline && s.kind!=='mosaic' && s.kind!=='blur') drawStrokeOutline(ctx, s);
   const op = Number.isFinite(+s.opacity) ? Math.min(1, Math.max(.05, +s.opacity)) : 1;
   if(op >= .999){ drawDecorativeStrokeRaw(ctx,s); return; }
   const W = ctx.canvas.width, H = ctx.canvas.height;
@@ -1131,7 +1185,14 @@ function drawDecorativeStrokeRaw(ctx,s){
   }
   if(kind==='mosaic' || kind==='blur'){
     const layer=document.createElement('canvas'); layer.width=ctx.canvas.width; layer.height=ctx.canvas.height;
-    const l=layer.getContext('2d'); l.lineCap='round'; l.lineJoin='round'; l.strokeStyle='#fff'; l.lineWidth=width; strokePath(l,points); l.stroke();
+    const l=layer.getContext('2d'); l.lineCap='round'; l.lineJoin='round'; l.strokeStyle='#fff'; l.lineWidth=width;
+    if(s.area){
+      /* 範囲モザイク：四角／丸の中を全部 */
+      const a=points[0], b=points[points.length-1];
+      l.fillStyle='#fff';
+      shapePath(l, s.area==='ellipse'?'shape-ellipse':'shape-rect', Math.min(a.x,b.x), Math.min(a.y,b.y), Math.max(1,Math.abs(b.x-a.x)), Math.max(1,Math.abs(b.y-a.y)));
+      l.fill();
+    } else { strokePath(l,points); l.stroke(); }
     l.globalCompositeOperation='source-in';
     l.drawImage(getEffectSource(kind, s.amount||14), 0,0);
     ctx.drawImage(layer,0,0); ctx.restore(); return;
@@ -1312,7 +1373,7 @@ function render(){
 edState.comments.forEach(c=> drawComment(edCtx, c));
 /* ツールの実際の範囲を円で表示。指の下でも縁が見えるよう二重リングにする */
 const previewPt = tool==='eraser' ? eraserPreviewPt : ((tool==='brush' || tool==='mosaic') ? drawPreviewPt : null);
-if(previewPt && tool==='brush' && isShapeKind(document.getElementById('brushKind').value)){
+if(previewPt && ((tool==='brush' && isShapeKind(document.getElementById('brushKind').value)) || (tool==='mosaic' && mosaicAreaMode()))){
   /* 図形のときは太さの円ではなく、角の位置が分かる十字を出す */
   const L=14/view.scale;
   edCtx.save();
@@ -1435,7 +1496,7 @@ function setTool(t){
   if(SUBBARS[t]) document.getElementById(SUBBARS[t]).classList.add('show');
   const titles = {
     move:'タップで選択。線や隠しパーツも選んで動かせるよ',
-    brush:'円がブラシの太さだよ。図形は斜めにドラッグして囲んでね', mosaic:'円がぼかし・モザイクの太さだよ。なぞる前に範囲を確認できるよ',
+    brush:'円がブラシの太さだよ。図形は斜めにドラッグして囲んでね', mosaic:'円がモザイクの太さだよ。範囲モードは斜めにドラッグ',
     stamp:'タップした場所に名前文字を置くよ', comment:'タップした場所に文字を入れるよ',
     eraser:'円が消える範囲だよ。なぞって少しずつ修正できるよ',
   };
@@ -1477,7 +1538,7 @@ document.getElementById('eraserWidth').addEventListener('input', ()=>requestRend
 updateTapeVariantUi();
 
 /* ---------- 定規モード・透明度（設定は覚えておく） ---------- */
-appData.editorPrefs = Object.assign({ brushRuler:false, mosaicRuler:false, brushOpacity:100, shapeDash:false, shapeFill:false, editOnly:false }, appData.editorPrefs||{});
+appData.editorPrefs = Object.assign({ brushRuler:false, mosaicRuler:false, brushOpacity:100, shapeDash:false, shapeFill:false, editOnly:false, brushOutline:'', mosaicMode:'line' }, appData.editorPrefs||{});
 function updateRulerButtons(){
   [['brushRulerBtn','brushRuler'],['mosaicRulerBtn','mosaicRuler']].forEach(([id,key])=>{
     const b=document.getElementById(id); if(!b) return;
@@ -1513,6 +1574,40 @@ function updateShapeButtons(){
 document.getElementById('shapeDashBtn').addEventListener('click', ()=>{ appData.editorPrefs.shapeDash=!appData.editorPrefs.shapeDash; saveData(); updateShapeButtons(); });
 document.getElementById('shapeFillBtn').addEventListener('click', ()=>{ appData.editorPrefs.shapeFill=!appData.editorPrefs.shapeFill; saveData(); updateShapeButtons(); });
 updateShapeButtons();
+
+/* ---------- フチ（なし→白→黒） ---------- */
+function nextOutline(v){ return !v ? 'white' : v==='white' ? 'dark' : ''; }
+function updateOutlineButton(){
+  const b=document.getElementById('brushOutlineBtn'); if(!b) return;
+  const v=appData.editorPrefs.brushOutline;
+  b.textContent = v==='dark' ? '⬛ 黒フチ' : v ? '⬜ 白フチ' : 'フチなし';
+  b.classList.toggle('on', !!v);
+}
+document.getElementById('brushOutlineBtn').addEventListener('click', ()=>{
+  appData.editorPrefs.brushOutline = nextOutline(appData.editorPrefs.brushOutline);
+  saveData(); updateOutlineButton();
+  const v=appData.editorPrefs.brushOutline;
+  toast(v==='dark' ? '黒フチにしたよ（明るい画像で見やすいよ）' : v ? '白フチにしたよ' : 'フチなしにしたよ');
+});
+updateOutlineButton();
+
+/* ---------- モザイクの「なぞる／四角で範囲／丸で範囲」 ---------- */
+function mosaicAreaMode(){ const m=appData.editorPrefs.mosaicMode; return m==='rect' || m==='ellipse'; }
+function updateMosaicModeUi(){
+  const sel=document.getElementById('mosaicMode'); if(!sel) return;
+  sel.value = appData.editorPrefs.mosaicMode || 'line';
+  const area = mosaicAreaMode();
+  document.getElementById('mosaicRulerBtn').style.display = area ? 'none' : '';
+  /* 範囲モードでは太さは使わないので隠す */
+  const w=document.getElementById('mosaicWidth');
+  w.style.display = area ? 'none' : '';
+  if(w.previousElementSibling && w.previousElementSibling.tagName==='LABEL') w.previousElementSibling.style.display = area ? 'none' : '';
+}
+document.getElementById('mosaicMode').addEventListener('change', e=>{
+  appData.editorPrefs.mosaicMode = e.target.value;
+  saveData(); updateMosaicModeUi(); requestRender();
+});
+updateMosaicModeUi();
 
 /* ---------- 加工だけモード ---------- */
 function updateEditOnlyUi(){
@@ -1896,8 +1991,8 @@ function distToSeg(p,a,b){
 }
 function opBounds(op){
   if(op.t==='box') return { x:op.x, y:op.y, w:op.w, h:op.h };
-  if(isShapeKind(op.kind)){
-    const b=pointsBounds(op.points), half=shapeLineWidth(op.width)/2;
+  if(isAreaOp(op)){
+    const b=pointsBounds(op.points), half=op.area ? 0 : shapeLineWidth(op.width)/2;
     return { x:b.x0-half, y:b.y0-half, w:b.x1-b.x0+half*2, h:b.y1-b.y0+half*2 };
   }
   const xs=op.points.map(p=>p.x), ys=op.points.map(p=>p.y);
@@ -1908,7 +2003,7 @@ function opBounds(op){
 /* つまみの位置：手描き線は線の太さぶん外側に置いて、細い線でもつまみが重ならないように */
 function handleBounds(op){
   if(op.t==='box') return {x0:op.x, y0:op.y, x1:op.x+op.w, y1:op.y+op.h};
-  if(isShapeKind(op.kind)) return pointsBounds(op.points); /* 図形は角そのものにつまみ */
+  if(isAreaOp(op)) return pointsBounds(op.points); /* 図形・範囲モザイクは角そのものにつまみ */
   const b=pointsBounds(op.points), half=(op.width||18)/2;
   return { x0:b.x0-half, y0:b.y0-half, x1:b.x1+half, y1:b.y1+half };
 }
@@ -1919,12 +2014,12 @@ function pointsBounds(points){
 function hitOpBody(op, ip){
   const pad=10/view.scale;
   if(op.t==='box') return ip.x>=op.x-pad && ip.x<=op.x+op.w+pad && ip.y>=op.y-pad && ip.y<=op.y+op.h+pad;
-  if(isShapeKind(op.kind)){
-    /* 中を塗った図形は中も、枠だけの図形は線の近くだけで選べる */
-    const b=pointsBounds(op.points), lw=shapeLineWidth(op.width), r=lw/2+14/view.scale;
+  if(isAreaOp(op)){
+    /* 中を塗った図形・範囲モザイクは中も、枠だけの図形は線の近くだけで選べる */
+    const b=pointsBounds(op.points), lw=op.area ? 0 : shapeLineWidth(op.width), r=lw/2+14/view.scale;
     const inX=ip.x>=b.x0-r && ip.x<=b.x1+r, inY=ip.y>=b.y0-r && ip.y<=b.y1+r;
     if(!inX || !inY) return false;
-    if(op.fill) return true;
+    if(op.fill || op.area) return true;
     if(op.kind==='shape-ellipse'){
       const cx=(b.x0+b.x1)/2, cy=(b.y0+b.y1)/2, rx=Math.max(1,(b.x1-b.x0)/2), ry=Math.max(1,(b.y1-b.y0)/2);
       const d=Math.hypot((ip.x-cx)/rx,(ip.y-cy)/ry);
@@ -1947,7 +2042,7 @@ function hitOpAt(ip){
 }
 /* つまみ：2点の線は両端、それ以外（手描き線・ベタ塗り）は四隅 */
 function opHandles(op){
-  if(op.t==='stroke' && op.points.length===2 && !isShapeKind(op.kind)){
+  if(op.t==='stroke' && op.points.length===2 && !isAreaOp(op)){
     return [ {key:'p0', x:op.points[0].x, y:op.points[0].y}, {key:'p1', x:op.points[1].x, y:op.points[1].y} ];
   }
   const b = handleBounds(op);
@@ -2007,7 +2102,7 @@ function applyOpDrag(ip){
   const fy = key.includes('t') ? b0.y1 : b0.y0;
   const cx = key.includes('l') ? b0.x0 : b0.x1;
   const cy = key.includes('t') ? b0.y0 : b0.y1;
-  const minS = (o.t==='box' || isShapeKind(o.kind) ? 8 : 8+(o.width||18)) / view.scale;
+  const minS = (o.t==='box' || isAreaOp(o) ? 8 : 8+(o.width||18)) / view.scale;
   let nx = ip.x, ny = ip.y;
   /* 反転しないように */
   if(key.includes('l')) nx=Math.min(nx, fx-minS); else nx=Math.max(nx, fx+minS);
@@ -2025,13 +2120,17 @@ function renderOpSelBar(bar){
   if(!op){ selected=null; bar.classList.remove('show'); bar.innerHTML=''; return; }
   const isBox = op.t==='box';
   const isShape = isShapeKind(op.kind);
-  const twoPt = op.t==='stroke' && op.points.length===2 && !isShape;
+  const isMosaic = op.kind==='mosaic' || op.kind==='blur';
+  const isMosaicArea = isMosaic && !!op.area;
+  const twoPt = op.t==='stroke' && op.points.length===2 && !isAreaOp(op);
+  const outlineLabel = op.outline==='dark' ? '⬛ 黒フチ' : op.outline ? '⬜ 白フチ' : 'フチなし';
   bar.innerHTML = `
-    <span class="small-note" style="color:#cfc7ba;flex:none;">${isBox?'🟪 隠しパーツ選択中':isShape?'🔲 図形を選択中':'🖍️ 線を選択中'}</span>
+    <span class="small-note" style="color:#cfc7ba;flex:none;">${isBox?'🟪 隠しパーツ選択中':isMosaic?'🌫️ モザイクを選択中':isShape?'🔲 図形を選択中':'🖍️ 線を選択中'}</span>
     <span class="small-note" style="color:#cfc7ba;flex:none;">${twoPt?'両端の○で伸ばせるよ':'四隅の○で伸ばせるよ'}・画面を動かすときは2本指</span>
-    <button class="chip" id="opThinner">${isBox?'🔽 小さく':'➖ 細く'}</button>
-    <button class="chip" id="opThicker">${isBox?'🔼 大きく':'➕ 太く'}</button>
-    ${isBox?'':'<label>透明度</label><input type="range" id="opOpacity" min="10" max="100" value="'+Math.round((Number.isFinite(+op.opacity)?+op.opacity:1)*100)+'">'}
+    ${isMosaicArea?'':`<button class="chip" id="opThinner">${isBox?'🔽 小さく':'➖ 細く'}</button>
+    <button class="chip" id="opThicker">${isBox?'🔼 大きく':'➕ 太く'}</button>`}
+    ${(isBox||isMosaic)?'':`<button class="chip ${op.outline?'on':''}" id="opOutline">${outlineLabel}</button>`}
+    ${(isBox||isMosaic)?'':'<label>透明度</label><input type="range" id="opOpacity" min="10" max="100" value="'+Math.round((Number.isFinite(+op.opacity)?+op.opacity:1)*100)+'">'}
     ${isShape?`<button class="chip ${op.dash?'on':''}" id="opDash">${op.dash?'┅ 点線':'━ 実線'}</button><button class="chip ${op.fill?'on':''}" id="opFill">${op.fill?'■ 中も塗る':'▢ 枠だけ'}</button>`:''}
     <button class="chip" id="opDuplicate">⧉ 複製</button>
     <button class="chip" id="opDelete" style="background:#a5504a;border-color:#a5504a;">🗑️ 削除</button>
@@ -2052,8 +2151,13 @@ function renderOpSelBar(bar){
   };
   if(document.getElementById('opDash')) document.getElementById('opDash').onclick=()=>toggleOp('dash');
   if(document.getElementById('opFill')) document.getElementById('opFill').onclick=()=>toggleOp('fill');
-  document.getElementById('opThinner').onclick=()=>resizeOp(1/1.15);
-  document.getElementById('opThicker').onclick=()=>resizeOp(1.15);
+  if(document.getElementById('opThinner')) document.getElementById('opThinner').onclick=()=>resizeOp(1/1.15);
+  if(document.getElementById('opThicker')) document.getElementById('opThicker').onclick=()=>resizeOp(1.15);
+  if(document.getElementById('opOutline')) document.getElementById('opOutline').onclick=()=>{
+    const t=getOpById(selected.id); if(!t) return;
+    checkpoint(); t.outline = nextOutline(t.outline);
+    rebuildOverlay(); updateSelBar(); requestRender(); scheduleProjectSave();
+  };
   const opEl=document.getElementById('opOpacity');
   if(opEl){
     let checked=false;
@@ -2158,7 +2262,9 @@ edCanvas.addEventListener('pointerdown', (e)=>{
     activeStroke = {
       id: uid(),
       kind,
-      ruler: isRulerOn() || (tool==='brush' && isShapeKind(kind)),
+      ruler: isRulerOn() || (tool==='brush' && isShapeKind(kind)) || (tool==='mosaic' && mosaicAreaMode()),
+      ...(tool==='mosaic' && mosaicAreaMode() ? { area: appData.editorPrefs.mosaicMode } : {}),
+      ...(tool==='brush' && appData.editorPrefs.brushOutline ? { outline: appData.editorPrefs.brushOutline } : {}),
       ...(tool==='brush' && isShapeKind(kind) ? { dash:!!appData.editorPrefs.shapeDash, fill:!!appData.editorPrefs.shapeFill } : {}),
       opacity: tool==='brush' ? (+document.getElementById('brushOpacity').value||100)/100 : 1,
       color: document.getElementById('brushColor').value,
@@ -2259,7 +2365,7 @@ edCanvas.addEventListener('pointermove', (e)=>{
   }
   if(activeStroke && !activeStroke.erase && activeStroke.ruler){
     drawPreviewPt = ip;
-    activeStroke.points = [ activeStroke.points[0], isShapeKind(activeStroke.kind) ? {x:ip.x, y:ip.y} : rulerEnd(activeStroke.points[0], ip) ];
+    activeStroke.points = [ activeStroke.points[0], (isShapeKind(activeStroke.kind) || activeStroke.area) ? {x:ip.x, y:ip.y} : rulerEnd(activeStroke.points[0], ip) ];
     strokeDirty = true;
     drawScratch();
     return;
@@ -3455,7 +3561,7 @@ document.getElementById('importFile').addEventListener('change', async e=>{
   try{
     localStorage.setItem(STORAGE_KEY, JSON.stringify(incoming));
     appData = loadData();
-    appData.editorPrefs = Object.assign({ brushRuler:false, mosaicRuler:false, brushOpacity:100, shapeDash:false, shapeFill:false, editOnly:false }, appData.editorPrefs||{});
+    appData.editorPrefs = Object.assign({ brushRuler:false, mosaicRuler:false, brushOpacity:100, shapeDash:false, shapeFill:false, editOnly:false, brushOutline:'', mosaicMode:'line' }, appData.editorPrefs||{});
     if(!saveData()) throw new Error('save');
   }catch(err){
     if(backup) localStorage.setItem(STORAGE_KEY, backup);
@@ -3466,7 +3572,7 @@ document.getElementById('importFile').addEventListener('change', async e=>{
     for(const it of data.wmImages){ if(it && it.id && it.src) await putWmImage(it); }
   }
   await loadWmImages();
-  renderNameList(); renderPresetList(); renderWmImgGrid(); updateRulerButtons(); updateShapeButtons(); updateEditOnlyUi();
+  renderNameList(); renderPresetList(); renderWmImgGrid(); updateRulerButtons(); updateShapeButtons(); updateEditOnlyUi(); updateOutlineButton(); updateMosaicModeUi();
   document.getElementById('autoHideKind').value = appData.hidePrefs?.kind || 'marker';
   document.getElementById('autoHideColor').value = appData.hidePrefs?.color || '#fff176';
   fillTextureVariantSelect(document.getElementById('autoHideVariant'), appData.hidePrefs?.kind, appData.hidePrefs?.variant||0);
