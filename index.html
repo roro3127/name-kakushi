@@ -1398,12 +1398,16 @@ function drawComment(ctx, c){
   ctx.font = `bold ${c.fontSize}px ${c.font}`;
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
-  ctx.lineWidth = Math.max(3, c.fontSize/7);
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineJoin='round';
-  m.lines.forEach((t,i)=>{
-    ctx.strokeText(t, c.x, c.y + i*m.lh);
-  });
+  /* フチ：白（いままでのコメントはこれ）／黒／なし */
+  const ol = c.outline || 'white';
+  if(ol!=='none'){
+    ctx.lineWidth = Math.max(3, c.fontSize/7);
+    ctx.strokeStyle = ol==='dark' ? '#3a3229' : '#ffffff';
+    ctx.lineJoin='round';
+    m.lines.forEach((t,i)=>{
+      ctx.strokeText(t, c.x, c.y + i*m.lh);
+    });
+  }
   ctx.fillStyle = c.color;
   m.lines.forEach((t,i)=>{
     ctx.fillText(t, c.x, c.y + i*m.lh);
@@ -1971,6 +1975,7 @@ function openCommentModal(id, placeAt){
   const defSize = Math.max(22, Math.round((baseImg?baseImg.naturalWidth:800)/22));
   const data = existing || {
     id:uid(), text:'', fontSize: defSize, color:'#ff5a5a', font: DEFAULT_COMMENT_FONT,
+    outline: appData.editorPrefs?.commentOutline || 'white',
     x: placeAt? placeAt.x : (baseImg.naturalWidth/2 - 100),
     y: placeAt? placeAt.y : (baseImg.naturalHeight/2),
   };
@@ -1987,6 +1992,10 @@ function openCommentModal(id, placeAt){
         </select>
       </div>
     </div>
+    <label style="margin-top:8px;">フチ</label>
+    <div class="seg" id="cOutlineSeg">
+      ${[['white','⬜ 白'],['dark','⬛ 黒'],['none','フチなし']].map(([v,l])=>`<button type="button" class="mini-btn ${(data.outline||'white')===v?'on':''}" data-ol="${v}">${l}</button>`).join('')}
+    </div>
     <div id="cFontPreview" style="margin-top:8px;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;font-size:1.25rem;font-weight:bold;background:var(--paper);line-height:1.4;word-break:break-all;"></div>
     <p class="small-note">大きさや位置は、保存したあと「✋移動/選択」でタップして調整できるよ</p>
     <div class="modal-actions">
@@ -1999,9 +2008,19 @@ function openCommentModal(id, placeAt){
     const f=document.getElementById('cFont').value;
     const t=document.getElementById('cText').value.trim() || 'かわいいフォントだよ♡ ABC 123';
     pv.style.fontFamily=f; pv.style.color=document.getElementById('cColor').value;
+    /* 見本にもフチをつける（白文字が見えるように背景は少し濃いめ） */
+    const ol=document.querySelector('#cOutlineSeg .on')?.dataset.ol || 'white';
+    const oc = ol==='dark' ? '#3a3229' : '#ffffff';
+    pv.style.textShadow = ol==='none' ? 'none' : [[-2,0],[2,0],[0,-2],[0,2],[-1.5,-1.5],[1.5,-1.5],[-1.5,1.5],[1.5,1.5]].map(([x,y])=>`${x}px ${y}px 0 ${oc}`).join(',');
+    pv.style.background = '#c9bfb0';
     pv.textContent=t.split('\n')[0];
     ensureFont(f, t);
   };
+  document.getElementById('cOutlineSeg').addEventListener('click', e=>{
+    const b=e.target.closest('[data-ol]'); if(!b) return;
+    document.querySelectorAll('#cOutlineSeg [data-ol]').forEach(x=>x.classList.toggle('on', x===b));
+    updateFontPreview();
+  });
   document.getElementById('cFont').addEventListener('change', updateFontPreview);
   document.getElementById('cText').addEventListener('input', updateFontPreview);
   document.getElementById('cColor').addEventListener('input', updateFontPreview);
@@ -2015,8 +2034,11 @@ function openCommentModal(id, placeAt){
       id: data.id, text,
       color: document.getElementById('cColor').value,
       font: document.getElementById('cFont').value,
+      outline: document.querySelector('#cOutlineSeg .on')?.dataset.ol || 'white',
       fontSize: data.fontSize, x: data.x, y: data.y,
     };
+    /* 最後に使ったフチを覚えておく */
+    if(appData.editorPrefs){ appData.editorPrefs.commentOutline = newData.outline; saveData(); }
     const idx = edState.comments.findIndex(c=>c.id===newData.id);
     if(idx>=0) edState.comments[idx]=newData; else edState.comments.push(newData);
     ensureFont(newData.font, newData.text);
