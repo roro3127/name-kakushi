@@ -1498,7 +1498,30 @@ function stampMetrics(st, ctx){
   const w = tw + padX*2, h = st.fontSize + padY*2;
   return { x: st.x - w/2, y: st.y - h/2, w, h };
 }
+/* スタンプ・コメントの透明度（指定なしは100%） */
+function itemOpacity(o){ const v=o?.opacity; return (v==null || v==='' || !Number.isFinite(+v)) ? 1 : Math.min(1, Math.max(.05, +v)); }
+/* 文字とフチを1枚に描いてから、まとめて薄く重ねる（重なりが濃く見えないように）。b＝描く範囲 */
+function drawFaded(ctx, op, b, paint){
+  const t=ctx.getTransform();
+  const pts=[[b.x,b.y],[b.x+b.w,b.y],[b.x,b.y+b.h],[b.x+b.w,b.y+b.h]].map(([x,y])=>[t.a*x+t.c*y+t.e, t.b*x+t.d*y+t.f]);
+  const x0=Math.max(0,Math.floor(Math.min(...pts.map(q=>q[0])))), y0=Math.max(0,Math.floor(Math.min(...pts.map(q=>q[1]))));
+  const x1=Math.min(ctx.canvas.width,Math.ceil(Math.max(...pts.map(q=>q[0])))), y1=Math.min(ctx.canvas.height,Math.ceil(Math.max(...pts.map(q=>q[1]))));
+  if(x1<=x0 || y1<=y0) return; /* 画面の外 */
+  const c=document.createElement('canvas'); c.width=x1-x0; c.height=y1-y0;
+  const l=c.getContext('2d');
+  l.setTransform(t.a,t.b,t.c,t.d,t.e-x0,t.f-y0);
+  paint(l);
+  ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=op; ctx.drawImage(c,x0,y0); ctx.restore();
+  c.width=c.height=0;
+}
 function drawStamp(ctx, st){
+  const op=itemOpacity(st);
+  if(op>=.999){ drawStampRaw(ctx, st); return; }
+  if(st.type==='image'){ ctx.save(); ctx.globalAlpha=op; drawStampRaw(ctx, st); ctx.restore(); return; }
+  const m=stampMetrics(st, ctx), r=Math.hypot(m.w,m.h)/2+st.fontSize*.5;
+  drawFaded(ctx, op, {x:st.x-r,y:st.y-r,w:r*2,h:r*2}, l=>drawStampRaw(l, st));
+}
+function drawStampRaw(ctx, st){
   ctx.save();
   ctx.translate(st.x, st.y);
   ctx.rotate((st.angle||0)*Math.PI/180);
@@ -1553,6 +1576,12 @@ function commentMetrics(c, ctx){
   return { x:c.x, y:c.y, w, h: lh*lines.length, lh, lines };
 }
 function drawComment(ctx, c){
+  const op=itemOpacity(c);
+  if(op>=.999){ drawCommentRaw(ctx, c); return; }
+  const m=commentMetrics(c, ctx), p=c.fontSize;
+  drawFaded(ctx, op, {x:m.x-p,y:m.y-p,w:m.w+p*2,h:m.h+p*2}, l=>drawCommentRaw(l, c));
+}
+function drawCommentRaw(ctx, c){
   const m = commentMetrics(c, ctx);
   ctx.save();
   ctx.font = `bold ${c.fontSize}px ${c.font}`;
@@ -1880,7 +1909,7 @@ function renderStampChips(){
   const choices=[
     ...appData.customEmojis.map(x=>({type:'text',key:'emoji-'+x.id,label:x.text,text:x.text,fontSize:52,color:'#3a3229'})),
     ...appData.names.filter(n=>n.alias).map(n=>({type:'text',key:'name-'+n.id,label:n.alias,text:n.alias,fontSize:30,color:'#3a3229'})),
-    ...appData.customStamps.map(x=>({type:'image',key:'img-'+x.id,label:x.name||'画像',src:x.src,ratio:x.ratio||1})),
+    ...appData.customStamps.map(x=>({type:'image',key:'img-'+x.id,label:x.name||'画像',src:x.src,ratio:x.ratio||1,opacity:x.opacity??1})),
   ];
   if(!stampChoice && choices.length) stampChoice=choices[0];
   choices.forEach(ch=>{
@@ -2045,6 +2074,7 @@ document.getElementById('stampManage').onclick=()=>{
 };
 
 /* ---------- 選択バー ---------- */
+function opacitySliderHtml(o){ return `<span class="sl"><label>透明度</label><input type="range" id="selOpacity" min="10" max="100" value="${Math.round(itemOpacity(o)*100)}"></span>`; }
 function updateSelBar(){
   const bar = document.getElementById('selBar');
   if(tool==='move') document.getElementById('edTitle').textContent='タップで選択。線や隠しパーツも選んで動かせるよ';
@@ -2055,10 +2085,11 @@ function updateSelBar(){
     const target=edState.stamps.find(s=>s.id===selected.id);
     bar.innerHTML = `
       <span class="small-note" style="color:#cfc7ba;flex:none;">✨ スタンプ</span>
-      <button class="chip" id="selSmaller">🔽 小さく</button>
-      <button class="chip" id="selBigger">🔼 大きく</button>
-      <button class="chip" id="selRotL">↶ 回転</button>
-      <button class="chip" id="selRotR">↷ 回転</button>
+      <label>大きさ</label><button class="chip" id="selSmaller"><b>－</b></button>
+      <button class="chip" id="selBigger"><b>＋</b></button>
+      <label>回転</label><button class="chip" id="selRotL">↶</button>
+      <button class="chip" id="selRotR">↷</button>
+      ${opacitySliderHtml(target)}
       <button class="chip" id="selDuplicate">⧉ 複製</button>
       ${target?.type==='image'?(target?.paste?'<button class="chip" id="selPasteAdjust">✨ ふち・影</button>':''):'<button class="chip" id="selEditStamp">✏️ 文字/色</button>'}
       <button class="chip" id="selDelete" style="background:#a5504a;border-color:#a5504a;">🗑️ 削除</button>
@@ -2071,13 +2102,22 @@ function updateSelBar(){
   } else {
     bar.innerHTML = `
       <span class="small-note" style="color:#cfc7ba;flex:none;">💬 コメント</span>
-      <button class="chip" id="selSmaller">🔽 小さく</button>
-      <button class="chip" id="selBigger">🔼 大きく</button>
+      <label>大きさ</label><button class="chip" id="selSmaller"><b>－</b></button>
+      <button class="chip" id="selBigger"><b>＋</b></button>
+      ${opacitySliderHtml(edState.comments.find(c=>c.id===selected.id))}
       <button class="chip" id="selEditComment">✏️ 編集</button>
       <button class="chip" id="selDelete" style="background:#a5504a;border-color:#a5504a;">🗑️ 削除</button>
     `;
     document.getElementById('selEditComment').onclick = ()=> openCommentModal(selected.id, null);
   }
+  const opaEl=document.getElementById('selOpacity');
+  let opaChecked=false;
+  opaEl.oninput=()=>{
+    const t=(selected?.type==='stamp'?edState.stamps:edState.comments).find(x=>x.id===selected?.id); if(!t) return;
+    if(!opaChecked){ checkpoint(); opaChecked=true; }
+    t.opacity=(+opaEl.value)/100; requestRender(); scheduleProjectSave();
+  };
+  opaEl.onchange=()=>{ opaChecked=false; };
   document.getElementById('selSmaller').onclick = ()=> resizeSelected(1/1.15);
   document.getElementById('selBigger').onclick = ()=> resizeSelected(1.15);
   document.getElementById('selDelete').onclick = ()=>{
@@ -2236,6 +2276,7 @@ function openCommentModal(id, placeAt, win){
       outline: document.querySelector('#cOutlineSeg .on')?.dataset.ol || 'white',
       fontSize: data.fontSize, x: data.x, y: data.y,
       ...(data.wrapW ? { wrapW:data.wrapW } : {}),
+      ...(data.opacity!=null ? { opacity:data.opacity } : {}),
     };
     /* 最後に使ったフチを覚えておく */
     if(appData.editorPrefs && !newData.wrapW){ appData.editorPrefs.commentOutline = newData.outline; saveData(); }
@@ -2628,7 +2669,7 @@ edCanvas.addEventListener('pointerdown', (e)=>{
       const ratio=Math.max(.15,Math.min(6,stampChoice.ratio||1));
       let w=base,h=base/ratio;
       if(h>base*1.6){h=base*1.6;w=h*ratio;}
-      edState.stamps.push(normalizeStamp({id:uid(),type:'image',src:stampChoice.src,x:ip.x,y:ip.y,width:w,height:h,angle:0}));
+      edState.stamps.push(normalizeStamp({id:uid(),type:'image',src:stampChoice.src,x:ip.x,y:ip.y,width:w,height:h,angle:0,opacity:stampChoice.opacity??1}));
     }else{
       const fs=Math.max(18,Math.round(baseImg.naturalWidth/28));
       edState.stamps.push(normalizeStamp({id:uid(),type:'text',text:stampChoice.text,x:ip.x,y:ip.y,fontSize:Math.round((stampChoice.fontSize||fs)*Math.max(1, stampChoice.fontSize ? baseImg.naturalWidth/1200 : 1)),angle:0,textColor:stampChoice.color||stampTextColor}));
@@ -4489,7 +4530,7 @@ document.getElementById('stitchClear').addEventListener('click', async ()=>{
 
 /* ==================== 📎 画像を貼る（切り抜き・ふちぼかし・角丸・影） ==================== */
 const PASTE_MAX_SIDE = 1600;
-const PASTE_DEFAULTS = { feather:25, radius:15, shadow:false };
+const PASTE_DEFAULTS = { feather:25, radius:15, shadow:false, opacity:1 };
 
 function pasteShadowPad(m){ const blur=Math.max(6,m*.06), off=Math.max(2,m*.025); return Math.ceil(blur*1.6+off); }
 /* 切り抜いた画像に、ふちぼかし・角丸・影をつけたキャンバスを作る */
@@ -4542,7 +4583,7 @@ function openPasteModal({ img, crop=true, opt, isNew=true, onDone }){
   const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
   const cr = { x0:0, y0:0, x1:W, y1:H };
   const m = showModal(`
-    <h3>${isNew?'📎 画像を貼る':'✨ ふち・影を調整'}</h3>
+    <h3>${isNew?'📎 画像を貼る':'✨ ふち・影・透明度を調整'}</h3>
     ${crop?`<p class="small-note" style="margin:0 0 6px;">枠の辺や角をドラッグして、貼りたい部分を選んでね（枠の中をドラッグすると移動できるよ）</p>
     <div style="text-align:center;background:#e8e2d5;border-radius:10px;padding:6px;">
       <canvas id="pcCrop" style="max-width:100%;max-height:40vh;width:auto;height:auto;touch-action:none;display:inline-block;vertical-align:top;"></canvas>
@@ -4551,6 +4592,8 @@ function openPasteModal({ img, crop=true, opt, isNew=true, onDone }){
     <input type="range" id="pcFeather" min="0" max="100" value="${o.feather}">
     <label>角丸 <span id="pcRadiusV" class="small-note"></span></label>
     <input type="range" id="pcRadius" min="0" max="100" value="${o.radius}">
+    <label>透明度 <span id="pcOpacityV" class="small-note"></span></label>
+    <input type="range" id="pcOpacity" min="10" max="100" value="${Math.round(itemOpacity(o)*100)}">
     <label style="display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;">
       <input type="checkbox" id="pcShadow" ${o.shadow?'checked':''} style="width:auto;margin:0;"> ふわっと影をつける
     </label>
@@ -4575,6 +4618,7 @@ function openPasteModal({ img, crop=true, opt, isNew=true, onDone }){
     feather:+document.getElementById('pcFeather').value,
     radius:+document.getElementById('pcRadius').value,
     shadow:document.getElementById('pcShadow').checked,
+    opacity:(+document.getElementById('pcOpacity').value)/100,
   });
   const drawCrop = ()=>{
     if(!cropCv) return;
@@ -4610,6 +4654,8 @@ function openPasteModal({ img, crop=true, opt, isNew=true, onDone }){
       const px = prev.getContext('2d'); px.clearRect(0,0,prev.width,prev.height); px.drawImage(baked,0,0);
     }, 40);
   };
+  const showOpacity=()=>{ const v=document.getElementById('pcOpacity').value; prev.style.opacity=v/100; document.getElementById('pcOpacityV').textContent=v+'%'; };
+  document.getElementById('pcOpacity').addEventListener('input', showOpacity); showOpacity();
   ['pcFeather','pcRadius','pcShadow'].forEach(id=>document.getElementById(id).addEventListener('input', drawPreview));
   document.getElementById('pcShadow').addEventListener('change', drawPreview);
 
@@ -4679,7 +4725,7 @@ function placePastedStamp(croppedCanvas, opt, register){
   let w = Math.min(baseImg.naturalWidth*.6, (holderW*.6)/view.scale), h = w/ratio;
   const maxH = (holderH*.6)/view.scale;
   if(h>maxH){ h=maxH; w=h*ratio; }
-  const st = normalizeStamp({ id:uid(), type:'image', src, x:center.x, y:center.y, width:w, height:h, angle:0, paste:{ orig, ...opt } });
+  const st = normalizeStamp({ id:uid(), type:'image', src, x:center.x, y:center.y, width:w, height:h, angle:0, opacity:opt.opacity, paste:{ orig, ...opt } });
   edState.stamps.push(st);
   setTool('move');
   selected = { type:'stamp', id:st.id };
@@ -4690,7 +4736,7 @@ function placePastedStamp(croppedCanvas, opt, register){
     const c = document.createElement('canvas'); c.width=Math.max(1,Math.round(baked.width*sc)); c.height=Math.max(1,Math.round(baked.height*sc));
     c.getContext('2d').drawImage(baked,0,0,c.width,c.height);
     const data = c.toDataURL('image/png');
-    const item = { id:uid(), name:'貼った画像', src:data, ratio:c.width/c.height };
+    const item = { id:uid(), name:'貼った画像', src:data, ratio:c.width/c.height, opacity:opt.opacity };
     appData.customStamps.push(item);
     if(!saveData()){ appData.customStamps.pop(); toast('貼ったよ。マイスタンプへの登録は容量の都合でできなかったよ'); return; }
     renderStampChips();
@@ -4713,7 +4759,7 @@ async function openPasteAdjust(id){
   if(!st?.paste?.orig) return;
   const img = await loadImage(st.paste.orig).catch(()=>null);
   if(!img){ toast('元の画像が読み込めなかったよ'); return; }
-  openPasteModal({ img, crop:false, isNew:false, opt:st.paste, onDone:(c,op)=>{
+  openPasteModal({ img, crop:false, isNew:false, opt:{ ...st.paste, opacity:itemOpacity(st) }, onDone:(c,op)=>{
     const baked = bakePaste(c, op);
     checkpoint();
     /* 影の有無で余白が変わるので、見た目の大きさがそろうように調整 */
@@ -4724,6 +4770,7 @@ async function openPasteAdjust(id){
     st.width = baked.width * k;
     st.height = baked.height * k;
     st.paste = { orig: st.paste.orig, ...op };
+    st.opacity = op.opacity;
     requestRender(); scheduleProjectSave(); updateSelBar();
     toast('調整したよ');
   }});
