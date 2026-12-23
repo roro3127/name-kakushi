@@ -207,7 +207,8 @@
   .ed-selbar input[type=range]{ width:84px; flex:1 1 84px; max-width:160px; accent-color:var(--coral); padding:0; }
   .ed-selbar .chip{ padding:6px 9px; font-size:.75rem; }
   .ed-selbar .small-note{ font-size:.7rem; }
-  .ed-selbar .sl{ display:flex; align-items:center; gap:5px; flex:1 1 118px; min-width:0; max-width:210px; }
+  .ed-selbar .sl{ display:flex; align-items:center; gap:5px; flex:1 1 124px; min-width:0; max-width:210px; }
+  .ed-selbar .sl input[type=range]{ width:50px; min-width:50px; flex:1 1 50px; }
   #ocrOverlay{
     position:absolute; inset:0; background:rgba(30,28,26,.75); z-index:10;
     display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px; color:#f5efe6;
@@ -233,6 +234,8 @@
   .seam-row input[type=range]{ flex:1; min-width:60px; accent-color:var(--coral); }
   .seam-row .val{ flex:none; width:48px; text-align:right; color:var(--ink-soft); }
   .seam-row .icon-btn{ flex:none; padding:2px 7px; }
+  .resume-card{ display:flex; align-items:center; gap:10px; margin:0 0 10px; padding:10px; border:1px solid var(--coral); border-radius:12px; background:#fff4f1; }
+  .resume-card img{ width:46px; height:62px; object-fit:cover; border-radius:8px; border:1px solid var(--line); background:#fff; flex:none; }
   .edit-only-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 10px; padding:10px 12px;
     border:1px solid var(--line); border-radius:12px; background:var(--paper); cursor:pointer; }
   .edit-only-row.on{ border-color:var(--coral); background:#fff4f1; }
@@ -283,7 +286,7 @@
         </div>
         <div id="nameList" style="margin-top:8px;"></div>
         <button class="btn btn-primary" id="btnAddName" style="width:100%;margin-top:6px;">＋ 名前を追加</button>
-        <p class="hint">☑️ チェックがONの名前だけ自動で探して隠すよ。別名を入れておくと、あとから「名前スタンプ」でポンッと置く候補にできるよ（例：本名→「もぐ」）</p>
+        <p class="hint">☑️ チェックがONの名前だけ自動で探して隠すよ。別名を入れておくと、あとから「名前スタンプ」でポンッと置く候補にできるよ（例：本名→「Hさん」）</p>
       </div>
       <div>
         <div class="section-title">🖼️ スクショを選ぶ</div>
@@ -291,6 +294,14 @@
           <span class="edit-only-text">✏️ 加工だけモード<span class="small-note">名前は探さずに、すぐ編集画面を開くよ</span></span>
           <input type="checkbox" id="editOnlyToggle" class="switch">
         </label>
+        <div class="resume-card" id="resumeCard" style="display:none;">
+          <img id="resumeThumb" alt="前回の画像">
+          <div style="flex:1;min-width:0;">
+            <button class="btn btn-primary" id="resumeBtn" type="button" style="width:100%;">▶️ 前回の続きから</button>
+            <div class="small-note" id="resumeTime" style="margin-top:4px;"></div>
+          </div>
+          <button class="icon-btn" id="resumeDel" type="button" title="続きを消す">🗑️</button>
+        </div>
         <div class="dropzone" id="dropzoneHide">
           <span id="dropzoneHideMain">タップしてスクショを選んでね</span><br>
           <span class="small-note" id="dropzoneHideSub">選ぶと自動で名前を探して隠してから、編集画面が開くよ</span>
@@ -302,8 +313,14 @@
 </div>
 <div class="card" style="margin-top:12px;">
   <label>自動で隠す見た目（共通の初期値）</label>
+  <label class="edit-only-row" for="followTopToggle" style="margin:6px 0 8px;">
+    <span class="edit-only-text" style="font-size:.82rem;">名前リストの一番上と同じにする<span class="small-note" id="followTopNote"></span></span>
+    <input type="checkbox" id="followTopToggle" class="switch">
+  </label>
   <select id="autoHideKind">
     <option value="box">ベタ塗り</option>
+    <option value="mosaic">モザイク</option>
+    <option value="blur">霧ぼかし</option>
     <option value="marker">透けマーカー（⚠️名前が読めるよ）</option>
     <option value="watercolor">水彩（⚠️名前が読めるよ）</option>
     <option value="gingham">チェック布</option>
@@ -322,6 +339,11 @@
       <select id="autoHideVariant" style="display:none;"></select>
       <div id="autoHideVariantNote" class="small-note" style="margin-top:9px;">素材系以外を選ぶとここは不要だよ</div>
     </div>
+  </div>
+  <div id="autoHideClearRow" style="display:none;margin-top:8px;">
+    <label>透け具合 <span id="autoHideClearV" class="small-note"></span></label>
+    <input type="range" id="autoHideClear" min="0" max="80" step="5" value="0">
+    <p class="small-note" id="autoHideClearNote" style="line-height:1.6;margin:2px 0 0;"></p>
   </div>
   <p class="small-note" style="line-height:1.7;margin-top:8px;">名前ごとに見た目を設定してある場合はそっちを優先するよ。ここは新規登録の初期値や、個別設定がない名前の共通見た目として使えるよ。</p>
 </div>
@@ -480,7 +502,7 @@
       <button class="chip" id="brushOutlineBtn" type="button" title="線のまわりのフチ（なし→白→黒）">フチなし</button>
       <button class="chip" id="brushRulerBtn" type="button" title="フリーハンドと定規（まっすぐ）を切り替え">〰️ フリーハンド</button>
       <select id="brushTapeVariant" style="display:none;max-width:170px;"></select>
-      <input type="color" id="brushColor" value="#fff176">
+      <input type="color" id="brushColor" value="#ffb5af">
       <label>太さ</label>
       <input type="range" id="brushWidth" min="8" max="120" value="36">
       <label>透明度</label>
@@ -572,6 +594,8 @@ function loadData(){
       kind: d.hidePrefs?.kind || 'box',
       color: d.hidePrefs?.color || '#fff176',
       variant: Number.isFinite(+d.hidePrefs?.variant) ? +d.hidePrefs.variant : 0,
+      followTop: d.hidePrefs?.followTop !== false,
+      clear: +d.hidePrefs?.clear || 0,
     };
     return d;
   }catch(e){ return { names:[], wmPresets:[], customStamps:[], customEmojis:[], hidePrefs:{ kind:'box', color:'#fff176', variant:0 } }; }
@@ -833,14 +857,23 @@ function isAreaOp(op){ return !!op && op.t==='stroke' && (isShapeKind(op.kind) |
 function areaShapeKind(area){ return area==='ellipse' ? 'shape-ellipse' : area==='round' ? 'shape-round' : 'shape-rect'; }
 function areaKindOf(op){ return op.area ? areaShapeKind(op.area) : op.kind; }
 function styleUsesColor(kind){
-  return !['stars','tape-watercolor','tape-stars'].includes(kind);
+  return !['stars','tape-watercolor','tape-stars','mosaic','blur'].includes(kind);
+}
+/* 霧ぼかしの「透け具合」欄 */
+function updateClearRow(prefix, kind){
+  const v=+document.getElementById(prefix+'Clear').value;
+  document.getElementById(prefix+'ClearRow').style.display = kind==='blur' ? 'block' : 'none';
+  document.getElementById(prefix+'ClearV').textContent=v+'%';
+  const n=document.getElementById(prefix+'ClearNote');
+  n.textContent = v ? '⚠️ 少しでも透けると、下の名前が読めちゃうよ' : '0%なら、ぼけた影だけ見えて名前は読めないよ';
+  n.style.color = v ? '#a5403a' : '';
 }
 /* 下の名前が読めてしまう隠し方 */
 function isSeeThroughHide(kind){ return kind==='marker' || kind==='watercolor'; }
 function updateSeeThroughWarn(){
   const box=document.getElementById('seeWarnBox'); if(!box) return;
   const names=appData.names.filter(n=>isSeeThroughHide(getNameHidePrefs(n).kind)).map(n=>n.name);
-  const common=isSeeThroughHide(appData.hidePrefs?.kind);
+  const common=isSeeThroughHide(appData.hidePrefs?.kind) && !followsTopName();
   box.style.display = (names.length || common) ? 'block' : 'none';
   const parts=[];
   if(names.length) parts.push(`名前リストの「${names.slice(0,5).join('」「')}」${names.length>5?`ほか${names.length-5}件`:''}`);
@@ -849,7 +882,7 @@ function updateSeeThroughWarn(){
 }
 function hideStyleLabel(kind){
   return ({
-    box:'ベタ塗り', marker:'透けマーカー', watercolor:'水彩', gingham:'チェック布', flowers:'小花マステ',
+    box:'ベタ塗り', mosaic:'モザイク', blur:'霧ぼかし', marker:'透けマーカー', watercolor:'水彩', gingham:'チェック布', flowers:'小花マステ',
     daisy:'デイジー', stars:'星空マステ', 'tape-watercolor':'素材マステ（水彩）', 'tape-stars':'素材マステ（星空）', solid:'丸ペン', arrow:'矢印ペン',
     'shape-rect':'四角で囲む', 'shape-round':'角丸の四角で囲む', 'shape-ellipse':'丸で囲む'
   })[kind] || '透けマーカー';
@@ -860,6 +893,7 @@ function getNameHidePrefs(nameObj){
     kind: nameObj?.hideKind || global.kind || 'box',
     color: nameObj?.hideColor || nameObj?.color || global.color || '#fff176',
     variant: Number.isFinite(+nameObj?.hideVariant) ? +nameObj.hideVariant : (Number.isFinite(+global.variant) ? +global.variant : 0),
+    clear: Math.max(0, Math.min(80, +(nameObj?.hideClear ?? global.clear ?? 0) || 0)),
   };
 }
 function updateAutoHideUi(){
@@ -872,6 +906,23 @@ function updateAutoHideUi(){
   sel.style.display = hasVariant ? 'block' : 'none';
   note.style.display = hasVariant ? 'none' : 'block';
   color.style.display = styleUsesColor(kind) ? 'inline-block' : 'none';
+  updateClearRow('autoHide', kind);
+}
+function followsTopName(){ return appData.hidePrefs?.followTop!==false && appData.names.length>0; }
+/* 共通の初期値を、名前リストの一番上の見た目にそろえる */
+function syncAutoHideWithTop(){
+  const follow=followsTopName(), top=appData.names[0];
+  if(follow){
+    const p=getNameHidePrefs(top), h=appData.hidePrefs;
+    if(h.kind!==p.kind || h.color!==p.color || h.variant!==p.variant || (h.clear||0)!==p.clear){ appData.hidePrefs={ ...h, ...p }; saveData(); }
+  }
+  const h=appData.hidePrefs||{}, $=(id)=>document.getElementById(id);
+  $('followTopToggle').checked = h.followTop!==false;
+  $('followTopNote').textContent = h.followTop===false ? '下で自由に選べるよ' : top ? `今は「${top.name}」と同じだよ` : '名前を登録すると、一番上に合わせるよ';
+  $('autoHideKind').value=h.kind||'box'; $('autoHideColor').value=h.color||'#fff176';
+  fillTextureVariantSelect($('autoHideVariant'), h.kind, h.variant||0); $('autoHideVariant').value=String(h.variant||0); $('autoHideClear').value=h.clear||0;
+  ['autoHideKind','autoHideColor','autoHideVariant','autoHideClear'].forEach(id=>{ $(id).disabled=follow; $(id).style.opacity=follow?.55:''; });
+  updateAutoHideUi();
 }
 function bindAutoHidePrefsUi(){
   const kindEl = document.getElementById('autoHideKind');
@@ -884,13 +935,19 @@ function bindAutoHidePrefsUi(){
   updateAutoHideUi();
   const savePrefs = ()=>{
     appData.hidePrefs = {
+      followTop: appData.hidePrefs?.followTop !== false,
       kind: kindEl.value,
       color: colorEl.value,
       variant: parseInt(variantEl.value||'0',10)||0,
+      clear: +document.getElementById('autoHideClear').value||0,
     };
     saveData();
     updateAutoHideUi(); updateSeeThroughWarn();
   };
+  document.getElementById('followTopToggle').addEventListener('change', e=>{
+    appData.hidePrefs = { ...appData.hidePrefs, followTop:e.target.checked };
+    saveData(); syncAutoHideWithTop(); updateSeeThroughWarn();
+  });
   document.getElementById('seeWarnFix').addEventListener('click', ()=>{
     appData.names.forEach(n=>{ if(isSeeThroughHide(getNameHidePrefs(n).kind)) n.hideKind='box'; });
     if(isSeeThroughHide(appData.hidePrefs?.kind)){ appData.hidePrefs.kind='box'; kindEl.value='box'; }
@@ -899,6 +956,7 @@ function bindAutoHidePrefsUi(){
   kindEl.addEventListener('change', savePrefs);
   colorEl.addEventListener('input', savePrefs);
   variantEl.addEventListener('change', savePrefs);
+  document.getElementById('autoHideClear').addEventListener('input', savePrefs);
 }
 
 /* ==================== 名前リスト管理 ==================== */
@@ -911,7 +969,7 @@ function renderNameList(){
   const q = document.getElementById('nameSearch').value.trim().toLowerCase();
   const wrap = document.getElementById('nameList');
   wrap.innerHTML='';
-  updateNameSelectedCount(); updateSeeThroughWarn();
+  updateNameSelectedCount(); syncAutoHideWithTop(); updateSeeThroughWarn();
   const list = appData.names.filter(n=> n.name.toLowerCase().includes(q) || (n.alias||'').toLowerCase().includes(q));
   if(list.length===0){
     wrap.innerHTML = appData.names.length
@@ -926,7 +984,7 @@ function renderNameList(){
       <input class="name-check" type="checkbox" data-act="toggle" ${n.enabled!==false?'checked':''} aria-label="${escapeHtml(n.name)}を自動検出する">
       <span style="width:14px;height:14px;border-radius:4px;background:${n.color};flex:none;border:1px solid rgba(0,0,0,.1);"></span>
       <span class="nm">${escapeHtml(n.name)}</span>
-      ${n.alias? `<span class="alias-badge">→ ${escapeHtml(n.alias)}</span>`:''}\n      <span class="alias-badge">${isSeeThroughHide(getNameHidePrefs(n).kind)?'⚠️ ':''}${escapeHtml(hideStyleLabel(getNameHidePrefs(n).kind))}</span>
+      ${n.alias? `<span class="alias-badge">→ ${escapeHtml(n.alias)}</span>`:''}\n      <span class="alias-badge">${isSeeThroughHide(getNameHidePrefs(n).kind) || (getNameHidePrefs(n).kind==='blur' && getNameHidePrefs(n).clear>0)?'⚠️ ':''}${escapeHtml(hideStyleLabel(getNameHidePrefs(n).kind))}</span>
       <button class="icon-btn" data-act="edit" title="編集">✏️</button>
       <button class="icon-btn" data-act="del" title="削除">🗑️</button>
     `;
@@ -966,10 +1024,12 @@ function openNameModal(id){
   const m = showModal(`
     <h3>${existing?'名前を編集':'名前を追加'}</h3>
     <label>隠したい名前（本名・あだ名・ローマ字など）</label>
-    <input type="text" id="mName" value="${escapeHtml(data.name)}" placeholder="例）みい">
+    <input type="text" id="mName" value="${escapeHtml(data.name)}" placeholder="例）はな">
     <label>この名前を自動で隠す見た目</label>
     <select id="mHideKind">
       <option value="box">ベタ塗り</option>
+      <option value="mosaic">モザイク</option>
+      <option value="blur">霧ぼかし</option>
       <option value="marker">透けマーカー（⚠️名前が読めるよ）</option>
       <option value="watercolor">水彩（⚠️名前が読めるよ）</option>
       <option value="gingham">チェック布</option>
@@ -989,12 +1049,23 @@ function openNameModal(id){
         <div id="mHideVariantNote" class="small-note" style="margin-top:9px;">素材系以外を選ぶとここは不要だよ</div>
       </div>
     </div>
+    <div id="mHideClearRow" style="display:none;margin-top:8px;">
+    <label>透け具合 <span id="mHideClearV" class="small-note"></span></label>
+    <input type="range" id="mHideClear" min="0" max="80" step="5" value="0">
+    <p class="small-note" id="mHideClearNote" style="line-height:1.6;margin:2px 0 0;"></p>
+  </div>
     <p class="see-warn" id="mSeeWarn" style="display:none;">⚠️ この隠し方は透けるから、下の名前が読めちゃうよ</p>
-    <p class="small-note" style="line-height:1.7;">例えば「みい」はチェック布、「ぴこ」は星空、みたいに名前ごとに別々の見た目にできるよ。</p>
+    <p class="small-note" style="line-height:1.7;">例えば「はな」はチェック布、「そら」は星空、みたいに名前ごとに別々の見た目にできるよ。</p>
     <div class="divider"></div>
     <label>別名（名前スタンプの文字・任意）</label>
-    <input type="text" id="mAlias" value="${escapeHtml(data.alias||'')}" placeholder="例）もぐ　※空欄ならスタンプ候補に出さない">
-    <p class="small-note">別名は、自分でラインを引いたあとに「名前スタンプ」でポンッと置ける候補になるよ。</p>
+    <input type="text" id="mAlias" value="${escapeHtml(data.alias||'')}" placeholder="例）Hさん　※空欄ならスタンプ候補に出さない">
+    <label class="edit-only-row" for="mAliasAuto" style="margin:8px 0;">
+      <span class="edit-only-text" style="font-size:.85rem;">隠した上に別名を貼る<span class="small-note">名前を見つけたら、自動で真ん中に乗せるよ</span></span>
+      <input type="checkbox" id="mAliasAuto" class="switch" ${data.aliasAuto?'checked':''}>
+    </label>
+    <label>別名の透明度 <span id="mAliasOpV" class="small-note"></span></label>
+    <input type="range" id="mAliasOp" min="10" max="100" step="5" value="${Math.round(itemOpacity({opacity:data.aliasOpacity})*100)}">
+    <p class="small-note">別名は、スタンプ欄から自分で置くこともできるよ。置いたあとに濃さを変えるのもOKだよ。</p>
     <div class="modal-actions">
       <button class="btn btn-outline" id="mCancel">キャンセル</button>
       <button class="btn btn-primary" id="mSave">保存</button>
@@ -1006,7 +1077,12 @@ function openNameModal(id){
   const noteEl = document.getElementById('mHideVariantNote');
   kindEl.value = data.hideKind || defaults.kind;
   fillTextureVariantSelect(variantEl, kindEl.value, data.hideVariant || defaults.variant || 0);
+  document.getElementById('mHideClear').value = data.hideClear ?? defaults.clear ?? 0;
+  const aliasOpEl=document.getElementById('mAliasOp');
+  const showAliasOp=()=>{ document.getElementById('mAliasOpV').textContent=aliasOpEl.value+'%'; };
+  aliasOpEl.addEventListener('input', showAliasOp); showAliasOp();
   const updateNameHideUi = ()=>{
+    updateClearRow('mHide', kindEl.value);
     const hasVariant = fillTextureVariantSelect(variantEl, kindEl.value, variantEl.value || data.hideVariant || defaults.variant || 0);
     variantEl.style.display = hasVariant ? 'block' : 'none';
     noteEl.style.display = hasVariant ? 'none' : 'block';
@@ -1016,10 +1092,12 @@ function openNameModal(id){
   updateNameHideUi();
   kindEl.addEventListener('change', updateNameHideUi);
   variantEl.addEventListener('change', updateNameHideUi);
+  document.getElementById('mHideClear').addEventListener('input', updateNameHideUi);
   document.getElementById('mCancel').onclick=()=>m.close();
   document.getElementById('mSave').onclick=()=>{
     const name = document.getElementById('mName').value.trim();
     if(!name){ toast('名前を入力してね'); return; }
+    if(document.getElementById('mAliasAuto').checked && !document.getElementById('mAlias').value.trim()){ toast('貼りたい別名を入力してね'); return; }
     const newData = {
       id: data.id, name,
       alias: document.getElementById('mAlias').value.trim(),
@@ -1029,6 +1107,9 @@ function openNameModal(id){
       hideKind: kindEl.value,
       hideColor: colorEl.value,
       hideVariant: parseInt(variantEl.value||'0',10)||0,
+      hideClear: +document.getElementById('mHideClear').value||0,
+      aliasAuto: document.getElementById('mAliasAuto').checked,
+      aliasOpacity: (+aliasOpEl.value)/100,
     };
     const idx = appData.names.findIndex(n=>n.id===newData.id);
     if(idx>=0) appData.names[idx]=newData; else appData.names.push(newData);
@@ -1171,10 +1252,10 @@ function drawFlower(ctx,x,y,r,petal,center='#d5a84f'){
 
 /* 霧ぼかしの白さ（指定がなければ強さに合わせて自動） 0〜100 */
 function autoVeil(amount){ const st=Math.max(4, Number(amount)||14); return Math.round(Math.min(.42, .10 + st/140)*100); }
-function getEffectSource(kind, amount, veil){
+function getEffectSource(kind, amount, veil, deep){
   /* モザイク/霧ぼかし済みの元画像をキャッシュして使い回す */
   const veilPct = kind==='blur' ? (Number.isFinite(+veil) && veil!==null && veil!=='' ? Math.max(0,Math.min(100,+veil)) : autoVeil(amount)) : 0;
-  const key = kind+'_'+amount+'_'+veilPct;
+  const key = kind+'_'+amount+'_'+veilPct+(deep?'_d':'');
   if(effectCache[key]){
     /* 使ったものを「最近使った」側へ */
     const v = effectCache[key]; delete effectCache[key]; effectCache[key] = v;
@@ -1197,14 +1278,22 @@ function getEffectSource(kind, amount, veil){
   } else {
     /* iPhone系でも安定するよう、canvas.filter に頼らず縮小→拡大でやわらかくぼかす */
     const strength = Math.max(4, Number(amount)||14);
-    const factor = Math.max(2, Math.min(14, 2 + Math.round(strength/4)));
+    /* deep＝名前隠し用。文字の大きさに合わせた強さをそのまま使う */
+    const factor = deep ? Math.max(2, +amount||14) : Math.max(2, Math.min(14, 2 + Math.round(strength/4)));
     const sw = Math.max(1, Math.round(W/factor));
     const sh = Math.max(1, Math.round(H/factor));
     const tiny = document.createElement('canvas'); tiny.width=sw; tiny.height=sh;
     const tctx = tiny.getContext('2d');
     tctx.imageSmoothingEnabled = true;
     tctx.imageSmoothingQuality = 'high';
-    tctx.drawImage(baseImg, 0,0,sw,sh);
+    /* 一気に縮めると形が残ることがあるので、半分ずつ縮める */
+    let from=baseImg, fw=W, fh=H;
+    while(deep && fw/2>sw){
+      const half=document.createElement('canvas'); half.width=Math.max(1,Math.round(fw/2)); half.height=Math.max(1,Math.round(fh/2));
+      const hx=half.getContext('2d'); hx.imageSmoothingQuality='high'; hx.drawImage(from,0,0,half.width,half.height);
+      from=half; fw=half.width; fh=half.height;
+    }
+    tctx.drawImage(from, 0,0,sw,sh);
     octx.imageSmoothingEnabled = true;
     octx.imageSmoothingQuality = 'high';
     octx.drawImage(tiny, 0,0,sw,sh, 0,0,W,H);
@@ -1388,18 +1477,21 @@ function drawDecorativeStrokeRaw(ctx,s){
     ctx.globalAlpha=.18; ctx.strokeStyle='#ffffff'; ctx.lineWidth=width*.16; ctx.translate(0,-width*.18); strokePath(ctx,points); ctx.stroke();
     ctx.restore(); return;
   }
+  if((kind==='mosaic' || kind==='blur') && s.area){
+    /* 範囲モザイク：四角／丸の中を全部 */
+    const a=points[0], b=points[points.length-1], src=getEffectSource(kind, s.amount||14, s.veil, s.deep);
+    const x=Math.min(a.x,b.x), y=Math.min(a.y,b.y), w=Math.max(1,Math.abs(b.x-a.x)), h=Math.max(1,Math.abs(b.y-a.y));
+    shapePath(ctx, areaShapeKind(s.area), x, y, w, h); ctx.clip();
+    const x0=Math.max(0,Math.floor(x)), y0=Math.max(0,Math.floor(y)), x1=Math.min(src.width,Math.ceil(x+w)), y1=Math.min(src.height,Math.ceil(y+h));
+    if(x1>x0 && y1>y0) ctx.drawImage(src, x0,y0,x1-x0,y1-y0, x0,y0,x1-x0,y1-y0);
+    ctx.restore(); return;
+  }
   if(kind==='mosaic' || kind==='blur'){
     const layer=document.createElement('canvas'); layer.width=ctx.canvas.width; layer.height=ctx.canvas.height;
     const l=layer.getContext('2d'); l.lineCap='round'; l.lineJoin='round'; l.strokeStyle='#fff'; l.lineWidth=width;
-    if(s.area){
-      /* 範囲モザイク：四角／丸の中を全部 */
-      const a=points[0], b=points[points.length-1];
-      l.fillStyle='#fff';
-      shapePath(l, areaShapeKind(s.area), Math.min(a.x,b.x), Math.min(a.y,b.y), Math.max(1,Math.abs(b.x-a.x)), Math.max(1,Math.abs(b.y-a.y)));
-      l.fill();
-    } else { strokePath(l,points); l.stroke(); }
+    strokePath(l,points); l.stroke();
     l.globalCompositeOperation='source-in';
-    l.drawImage(getEffectSource(kind, s.amount||14, s.veil), 0,0);
+    l.drawImage(getEffectSource(kind, s.amount||14, s.veil, s.deep), 0,0);
     ctx.drawImage(layer,0,0); ctx.restore(); return;
   }
   if(kind==='tape-watercolor' || kind==='tape-stars'){
@@ -1908,7 +2000,7 @@ function renderStampChips(){
   const wrap=document.getElementById('stampChips'); wrap.innerHTML='';
   const choices=[
     ...appData.customEmojis.map(x=>({type:'text',key:'emoji-'+x.id,label:x.text,text:x.text,fontSize:52,color:'#3a3229'})),
-    ...appData.names.filter(n=>n.alias).map(n=>({type:'text',key:'name-'+n.id,label:n.alias,text:n.alias,fontSize:30,color:'#3a3229'})),
+    ...appData.names.filter(n=>n.alias).map(n=>({type:'text',key:'name-'+n.id,label:n.alias,text:n.alias,fontSize:30,color:'#3a3229',opacity:n.aliasOpacity??1})),
     ...appData.customStamps.map(x=>({type:'image',key:'img-'+x.id,label:x.name||'画像',src:x.src,ratio:x.ratio||1,opacity:x.opacity??1})),
   ];
   if(!stampChoice && choices.length) stampChoice=choices[0];
@@ -2074,6 +2166,54 @@ document.getElementById('stampManage').onclick=()=>{
 };
 
 /* ---------- 選択バー ---------- */
+/* ---------- 重なっているものの切り替え ---------- */
+let selPoint=null; /* 最後にさわった場所 */
+function inRect(b, p, pad){ return p.x>=b.x-pad && p.x<=b.x+b.w+pad && p.y>=b.y-pad && p.y<=b.y+b.h+pad; }
+/* 上から順に、置いてあるもの全部 */
+function allItems(){
+  return [
+    ...[...edState.comments].reverse().map(o=>({type:'comment',o})),
+    ...[...edState.stamps].reverse().map(o=>({type:'stamp',o})),
+    ...[...edState.ops].reverse().filter(o=>o.t!=='erase' && o.id).map(o=>({type:'op',o})),
+  ];
+}
+function itemHit(it, p){
+  if(it.type==='op') return hitOpBody(it.o, p);
+  return inRect(it.type==='stamp' ? stampMetrics(it.o, edCtx) : commentMetrics(it.o, edCtx), p, 8/view.scale);
+}
+function selStack(){
+  if(!selected) return [];
+  const all=allItems(), cur=all.find(i=>i.type===selected.type && i.o.id===selected.id);
+  if(!cur) return [];
+  let p=selPoint;
+  if(!p || !itemHit(cur, p)){
+    const b=cur.type==='op' ? opBounds(cur.o) : cur.type==='stamp' ? stampMetrics(cur.o, edCtx) : commentMetrics(cur.o, edCtx);
+    p={ x:b.x+b.w/2, y:b.y+b.h/2 };
+  }
+  const linked=(i)=> i.type==='op' ? (i.o.aliasId===cur.o.id || i.o.msgId===cur.o.id) : (cur.o.aliasId===i.o.id || cur.o.msgId===i.o.id);
+  return all.filter(i=>i===cur || linked(i) || itemHit(i, p));
+}
+function itemLabel(it){
+  const o=it.o;
+  if(it.type==='comment') return edState.ops.some(x=>x.msgId===o.id) ? '窓の文字' : 'コメント';
+  if(it.type==='stamp') return edState.ops.some(x=>x.aliasId===o.id) ? '別名' : o.type==='image' ? '画像' : 'スタンプ';
+  return o.msgId ? 'メッセージ窓' : o.t==='box' ? '隠しパーツ' : o.kind==='blur' ? '霧ぼかし' : o.kind==='mosaic' ? 'モザイク' : isShapeKind(o.kind) ? '図形' : '線';
+}
+function nextInStack(){
+  const st=selStack(); if(st.length<2) return null;
+  const i=st.findIndex(x=>x.type===selected.type && x.o.id===selected.id), n=(i+1)%st.length;
+  return { item:st[n], dir:n>i ? '下の' : '上の' };
+}
+function switchBtnHtml(){ const n=nextInStack(); return n ? `<button class="chip" id="selSwitch">🔁 ${n.dir}${itemLabel(n.item)}を選ぶ</button>` : ''; }
+function bindSwitchBtn(){
+  const b=document.getElementById('selSwitch'); if(!b) return;
+  b.onclick=()=>{
+    const n=nextInStack(); if(!n) return;
+    /* pin＝ボタンで選んだもの。上に別のものが重なっていても、こちらを動かせる */
+    selected={ type:n.item.type, id:n.item.o.id, pin:true };
+    updateSelBar(); requestRender();
+  };
+}
 function opacitySliderHtml(o){ return `<span class="sl"><label>透明度</label><input type="range" id="selOpacity" min="10" max="100" value="${Math.round(itemOpacity(o)*100)}"></span>`; }
 function updateSelBar(){
   const bar = document.getElementById('selBar');
@@ -2084,12 +2224,13 @@ function updateSelBar(){
   if(selected.type==='stamp'){
     const target=edState.stamps.find(s=>s.id===selected.id);
     bar.innerHTML = `
-      <span class="small-note" style="color:#cfc7ba;flex:none;">✨ スタンプ</span>
+      <span class="small-note" style="color:#cfc7ba;flex:none;">${edState.ops.some(o=>o.aliasId===selected.id)?'🏷️ 別名':'✨ スタンプ'}</span>
       <label>大きさ</label><button class="chip" id="selSmaller"><b>－</b></button>
       <button class="chip" id="selBigger"><b>＋</b></button>
       <label>回転</label><button class="chip" id="selRotL">↶</button>
       <button class="chip" id="selRotR">↷</button>
       ${opacitySliderHtml(target)}
+      ${switchBtnHtml()}
       <button class="chip" id="selDuplicate">⧉ 複製</button>
       ${target?.type==='image'?(target?.paste?'<button class="chip" id="selPasteAdjust">✨ ふち・影</button>':''):'<button class="chip" id="selEditStamp">✏️ 文字/色</button>'}
       <button class="chip" id="selDelete" style="background:#a5504a;border-color:#a5504a;">🗑️ 削除</button>
@@ -2105,11 +2246,13 @@ function updateSelBar(){
       <label>大きさ</label><button class="chip" id="selSmaller"><b>－</b></button>
       <button class="chip" id="selBigger"><b>＋</b></button>
       ${opacitySliderHtml(edState.comments.find(c=>c.id===selected.id))}
+      ${switchBtnHtml()}
       <button class="chip" id="selEditComment">✏️ 編集</button>
       <button class="chip" id="selDelete" style="background:#a5504a;border-color:#a5504a;">🗑️ 削除</button>
     `;
     document.getElementById('selEditComment').onclick = ()=> openCommentModal(selected.id, null);
   }
+  bindSwitchBtn();
   const opaEl=document.getElementById('selOpacity');
   let opaChecked=false;
   opaEl.oninput=()=>{
@@ -2414,6 +2557,11 @@ function requestRebuild(){
 let opDrag = null; /* {mode:'move'|'handle', key, orig, start, check} */
 function applyOpDrag(ip){
   applyOpDragCore(ip);
+  const lop=getOpById(selected?.id), oa=opDrag?.origAlias, al=oa && edState.stamps.find(x=>x.id===oa.id);
+  if(lop && al){
+    const p=opBounds(opDrag.orig), q=opBounds(lop);
+    al.x=oa.x+(q.x+q.w/2)-(p.x+p.w/2); al.y=oa.y+(q.y+q.h/2)-(p.y+p.h/2);
+  }
   /* メッセージ窓は中の文字も一緒に動かす・折り返し幅も合わせる */
   const op=getOpById(selected?.id), oc=opDrag?.origComment;
   const c=oc && edState.comments.find(x=>x.id===oc.id);
@@ -2422,6 +2570,7 @@ function applyOpDrag(ip){
   c.x=oc.x+(b.x0-a.x0); c.y=oc.y+(b.y0-a.y0);
   if(oc.wrapW) c.wrapW=Math.max(oc.fontSize*2, oc.wrapW+(b.x1-b.x0)-(a.x1-a.x0));
 }
+function linkedAliasCopy(op){ const a=op.aliasId && edState.stamps.find(x=>x.id===op.aliasId); return a ? cloneState(a) : null; }
 function linkedCommentCopy(op){ const c=op.msgId && edState.comments.find(x=>x.id===op.msgId); return c ? {...c} : null; }
 function applyOpDragCore(ip){
   const op=getOpById(selected?.id); if(!op || !opDrag) return;
@@ -2468,7 +2617,8 @@ function renderOpSelBar(bar){
   const isMosaic = op.kind==='mosaic' || op.kind==='blur';
   const isMosaicArea = isMosaic && !!op.area;
   const twoPt = op.t==='stroke' && op.points.length===2 && !isAreaOp(op);
-  document.getElementById('edTitle').textContent = (twoPt?'両端':'四隅')+'の○で伸ばせるよ。画面の移動は2本指でね';
+  const showOpHint=(o)=>{ document.getElementById('edTitle').textContent = hideLeaks(o) ? '⚠️ 名前が読めちゃうかも。確認してね' : (twoPt?'両端':'四隅')+'の○で伸ばせるよ。画面の移動は2本指でね'; };
+  showOpHint(op);
   const outlineLabel = op.outline==='dark' ? '⬛ 黒フチ' : op.outline ? '⬜ 白フチ' : 'フチなし';
   bar.innerHTML = `
     <span class="small-note" style="color:#cfc7ba;flex:none;">${op.msgId?'💬 メッセージ窓':isBox?'🟪 隠しパーツ':isMosaic?(op.kind==='blur'?'🌫️ 霧ぼかし':'🟫 モザイク'):isShape?'🔲 図形':'🖍️ 線'}</span>
@@ -2476,11 +2626,12 @@ function renderOpSelBar(bar){
     <button class="chip" id="opThicker"><b>＋</b></button>`}
     ${(isBox||isMosaic)?'':`<button class="chip ${op.outline?'on':''}" id="opOutline">${outlineLabel}</button>`}
     ${isMosaicArea?`<select id="opArea" style="width:106px;flex:none;color:#3a3229;background:#fff;border-radius:10px;padding:6px 6px;font-size:.75rem;"><option value="rect" ${op.area==='rect'?'selected':''}>四角</option><option value="round" ${op.area==='round'?'selected':''}>角丸の四角</option><option value="ellipse" ${op.area==='ellipse'?'selected':''}>丸</option></select>`:''}
-    ${isMosaic?`<span class="sl"><label>強さ</label><input type="range" id="opAmount" min="4" max="40" value="${op.amount||14}"></span>`:''}
-    ${op.kind==='blur'?`<span class="sl"><label>白さ</label><input type="range" id="opVeil" min="0" max="80" value="${Number.isFinite(+op.veil)&&op.veil!==null&&op.veil!==''?+op.veil:autoVeil(op.amount)}"></span>`:''}
+    ${isMosaic?`<span class="sl"><label>強さ</label><input type="range" id="opAmount" min="4" max="${Math.max(40,Math.round((op.amount||14)*1.5))}" value="${op.amount||14}"></span>`:''}
+    ${op.kind==='blur'?`<span class="sl"><label>白さ</label><input type="range" id="opVeil" min="0" max="80" value="${Number.isFinite(+op.veil)&&op.veil!==null&&op.veil!==''?+op.veil:autoVeil(op.amount)}"></span><span class="sl"><label>透け具合</label><input type="range" id="opClear" min="0" max="80" value="${Math.round((1-itemOpacity(op))*100)}"></span>`:''}
     ${(isBox||isMosaic)?'':'<span class="sl"><label>透明度</label><input type="range" id="opOpacity" min="10" max="100" value="'+Math.round((Number.isFinite(+op.opacity)?+op.opacity:1)*100)+'"></span>'}
     ${isShape?`<button class="chip ${op.dash?'on':''}" id="opDash">${op.dash?'┅ 点線':'━ 実線'}</button><button class="chip ${op.fill?'on':''}" id="opFill">${op.fill?'■ 中も塗る':'▢ 枠だけ'}</button>`:''}
     ${op.msgId?'<button class="chip" id="opMsgEdit">✏️ 文字</button>':''}
+    ${switchBtnHtml()}
     <button class="chip" id="opDuplicate">⧉ 複製</button>
     <button class="chip" id="opDelete" style="background:#a5504a;border-color:#a5504a;">🗑️ 削除</button>
   `;
@@ -2507,12 +2658,14 @@ function renderOpSelBar(bar){
     el.oninput=()=>{
       const t=getOpById(selected.id); if(!t) return;
       if(!checked){ checkpoint(); checked=true; }
-      apply(t, +el.value); requestRebuild(); scheduleProjectSave();
+      apply(t, +el.value); showOpHint(t); requestRebuild(); scheduleProjectSave();
     };
     el.onchange=()=>{ checked=false; };
   };
   bindOpSlider('opAmount', (t,v)=>{ t.amount=v; });
   bindOpSlider('opVeil', (t,v)=>{ t.veil=v; });
+  bindOpSlider('opClear', (t,v)=>{ t.opacity=1-v/100; });
+  bindSwitchBtn();
   if(document.getElementById('opArea')) document.getElementById('opArea').onchange=(e)=>{
     const t=getOpById(selected.id); if(!t) return;
     checkpoint(); t.area=e.target.value; rebuildOverlay(); requestRender(); scheduleProjectSave();
@@ -2545,6 +2698,8 @@ function renderOpSelBar(bar){
     const off=24/view.scale;
     const cp=clone(t); cp.id=uid();
     if(cp.t==='box'){ cp.x+=off; cp.y+=off; } else cp.points=cp.points.map(p=>({x:p.x+off,y:p.y+off}));
+    const la=linkedAliasCopy(t);
+    if(la){ la.id=uid(); la.x+=off; la.y+=off; cp.aliasId=la.id; edState.stamps.push(la); }
     const lc=linkedCommentCopy(t);
     if(lc){ lc.id=uid(); lc.x+=off; lc.y+=off; cp.msgId=lc.id; edState.comments.push(lc); }
     edState.ops.push(cp);
@@ -2554,6 +2709,7 @@ function renderOpSelBar(bar){
   document.getElementById('opDelete').onclick=()=>{
     checkpoint();
     const gone=getOpById(selected.id);
+    if(gone?.aliasId) edState.stamps=edState.stamps.filter(x=>x.id!==gone.aliasId);
     if(gone?.msgId) edState.comments=edState.comments.filter(c=>c.id!==gone.msgId);
     edState.ops=edState.ops.filter(o=>o.id!==selected.id);
     selected=null; updateSelBar(); rebuildOverlay(); requestRender(); scheduleProjectSave();
@@ -2608,12 +2764,17 @@ edCanvas.addEventListener('pointerdown', (e)=>{
     const selOp = selected?.type==='op' ? getOpById(selected.id) : null;
     if(selOp){
       const h = hitOpHandle(selOp, ip);
-      if(h){ opDrag={ mode:'handle', key:h.key, orig:clone(selOp), origComment:linkedCommentCopy(selOp), start:ip }; return; }
+      if(h){ opDrag={ mode:'handle', key:h.key, orig:clone(selOp), origComment:linkedCommentCopy(selOp), origAlias:linkedAliasCopy(selOp), start:ip }; return; }
+    }
+    selPoint = ip;
+    if(selected?.pin && !selOp){
+      const it=allItems().find(i=>i.type===selected.type && i.o.id===selected.id);
+      if(it && itemHit(it, ip)){ dragTarget={ type:it.type, id:it.o.id, dx:ip.x-it.o.x, dy:ip.y-it.o.y, moved:false }; return; }
     }
     const st = hitStamp(ip.x, ip.y);
     const cm = st? null : hitCommentAt(ip.x, ip.y);
-    if(!st && !cm && selOp && hitOpBody(selOp, ip)){
-      opDrag={ mode:'move', orig:clone(selOp), origComment:linkedCommentCopy(selOp), start:ip }; return;
+    if(selOp && (selected.pin || (!st && !cm)) && hitOpBody(selOp, ip)){
+      opDrag={ mode:'move', orig:clone(selOp), origComment:linkedCommentCopy(selOp), origAlias:linkedAliasCopy(selOp), start:ip }; return;
     }
     if(st){
       selected = { type:'stamp', id:st.id };
@@ -2672,7 +2833,7 @@ edCanvas.addEventListener('pointerdown', (e)=>{
       edState.stamps.push(normalizeStamp({id:uid(),type:'image',src:stampChoice.src,x:ip.x,y:ip.y,width:w,height:h,angle:0,opacity:stampChoice.opacity??1}));
     }else{
       const fs=Math.max(18,Math.round(baseImg.naturalWidth/28));
-      edState.stamps.push(normalizeStamp({id:uid(),type:'text',text:stampChoice.text,x:ip.x,y:ip.y,fontSize:Math.round((stampChoice.fontSize||fs)*Math.max(1, stampChoice.fontSize ? baseImg.naturalWidth/1200 : 1)),angle:0,textColor:stampChoice.color||stampTextColor}));
+      edState.stamps.push(normalizeStamp({id:uid(),type:'text',text:stampChoice.text,x:ip.x,y:ip.y,fontSize:Math.round((stampChoice.fontSize||fs)*Math.max(1, stampChoice.fontSize ? baseImg.naturalWidth/1200 : 1)),angle:0,textColor:stampChoice.color||stampTextColor,opacity:stampChoice.opacity??1}));
     }
     requestRender(); scheduleProjectSave();
     return;
@@ -2708,6 +2869,7 @@ edCanvas.addEventListener('pointermove', (e)=>{
   const sp = holderPos(e);
   const ip = screenToImg(sp.x, sp.y);
 
+  if((opDrag && opDrag.mode==='move') || dragTarget) selPoint = ip;
   if(opDrag){
     if(!opDrag.check){
       if(Math.hypot(ip.x-opDrag.start.x, ip.y-opDrag.start.y) < 2/view.scale) return;
@@ -2790,6 +2952,12 @@ function endPointer(e){
       activeStroke = null; lastEraserPt = null;
       requestRender(); scheduleProjectSave();
     }
+    const wasOpDrag = !!opDrag;
+    /* ボタンで下を選んだあと、動かさずにタップしたら、普通に一番上のものを選ぶ */
+    if(selected?.pin && selPoint && ((opDrag && opDrag.mode==='move' && !opDrag.check) || (dragTarget && !dragTarget.moved))){
+      const top=allItems().find(i=>itemHit(i, selPoint));
+      if(top){ selected={ type:top.type, id:top.o.id }; requestRender(); }
+    }
     if(opDrag){
       if(opDrag.check){ rebuildOverlay(); requestRender(); scheduleProjectSave(); }
       opDrag = null;
@@ -2799,7 +2967,9 @@ function endPointer(e){
       selected = hit ? { type:'op', id:hit.id } : null;
       updateSelBar(); requestRender();
     }
+    const dragged = !!(dragTarget || wasOpDrag);
     panStart = null; dragTarget = null;
+    if(dragged && selected && edState) updateSelBar(); /* 動かした先の重なりに合わせる */
   }
 }
 edCanvas.addEventListener('pointerup', endPointer);
@@ -2922,6 +3092,18 @@ function prepareOcrCanvas(img){
   }catch(e){ console.warn('ocr preprocess skipped', e); }
   return { canvas:c, scale };
 }
+/* 隠した所の真ん中に別名を乗せる（隠しパーツとセットで動く） */
+function addAutoAlias(op, nameObj){
+  if(!nameObj?.aliasAuto || !nameObj.alias) return;
+  const b=opBounds(op);
+  const st=normalizeStamp({ id:uid(), type:'text', text:nameObj.alias, x:b.x+b.w/2, y:b.y+b.h/2, fontSize:Math.max(10,b.h*.66), angle:0, textColor:'#3a3229', opacity:nameObj.aliasOpacity??1 });
+  /* 長い別名は、隠した幅に収まるように小さく（小さくしすぎない） */
+  const w=stampMetrics(st, edCtx).w;
+  if(w>b.w) st.fontSize=Math.max(b.h*.36, 10, st.fontSize*b.w/w);
+  edState.stamps.push(st); op.aliasId=st.id;
+}
+/* 名前を隠したパーツが、読めそうな設定になっていないか */
+function hideLeaks(op){ return !!op.hide && (itemOpacity(op)<.999 || (op.amount||0) < (op.width||0)*.4); }
 function makeAutoHideOp(bbox, nameObj){
   const prefs = getNameHidePrefs(nameObj);
   const pad = 3;
@@ -2929,6 +3111,15 @@ function makeAutoHideOp(bbox, nameObj){
   const w = (bbox.x1-bbox.x0)+pad*2, h = (bbox.y1-bbox.y0)+pad*2;
   if(prefs.kind==='box'){
     return { t:'box', id:uid(), x, y, w, h, color: prefs.color || '#f1c6cf' };
+  }
+  if(prefs.kind==='mosaic' || prefs.kind==='blur'){
+    /* 1文字がだいたい2マス以下になる粗さ。似た大きさの文字は同じ粗さにそろえる */
+    const amount = Math.max(12, Math.ceil(h*.55/4)*4), m = Math.round(h*.08);
+    return {
+      t:'stroke', id:uid(), kind:prefs.kind, area:'round', amount, hide:true,
+      ...(prefs.kind==='blur' ? { deep:true, veil:30 } : {}), opacity:1-(prefs.kind==='blur' ? prefs.clear : 0)/100, width:Math.max(h,12), color:'#ffffff', variant:0,
+      points:[ {x:x-m, y:y-m}, {x:x+w+m, y:y+h+m} ],
+    };
   }
   return {
     t:'stroke', id:uid(), kind:prefs.kind, color:prefs.color || '#fff176',
@@ -3042,7 +3233,8 @@ async function runAutoDetect(){
     }));
     checkpoint();
     matches.forEach(({name:matched,bbox})=>{
-      edState.ops.push(makeAutoHideOp(bbox, matched));
+      const op=makeAutoHideOp(bbox, matched);
+      edState.ops.push(op); addAutoAlias(op, matched);
     });
     ov.classList.remove('show');
     rebuildOverlay(); requestRender(); scheduleProjectSave();
@@ -3093,11 +3285,12 @@ function closeEditor(){
   baseImg = null; baseDataUrl = null; edState = null;
   overlayCanvas = null; scratchCanvas = null;
   document.getElementById('fileHide').value='';
+  updateResumeCard();
 }
 document.getElementById('edClose').addEventListener('click', ()=>{
   const m = showModal(`
     <h3>編集をやめる？</h3>
-    <p style="font-size:.9rem;line-height:1.7;">「続きを残して閉じる」なら、次にアプリを開いた時に続きから再開できるよ</p>
+    <p style="font-size:.9rem;line-height:1.7;">「続きを残して閉じる」なら、最初の画面の「前回の続きから」でいつでも再開できるよ</p>
     <div class="modal-actions">
       <button class="btn btn-outline" id="clCancel">キャンセル</button>
       <button class="btn btn-danger" id="clDiscard">編集を捨てて閉じる</button>
@@ -3105,7 +3298,12 @@ document.getElementById('edClose').addEventListener('click', ()=>{
     </div>
   `);
   document.getElementById('clCancel').onclick=()=>m.close();
-  document.getElementById('clKeep').onclick=()=>{ m.close(); closeEditor(); };
+  document.getElementById('clKeep').onclick=async ()=>{
+    m.close(); clearTimeout(projectSaveTimer);
+    /* 自動保存を待たずに、今の状態をすぐ保存してから閉じる */
+    if(baseDataUrl && edState) await putProject({ imageDataUrl: baseDataUrl, state: cloneState(edState), savedAt: Date.now() });
+    closeEditor();
+  };
   document.getElementById('clDiscard').onclick=async ()=>{
     m.close();
     clearTimeout(projectSaveTimer);
@@ -3181,6 +3379,29 @@ function scheduleProjectSave(){
     putProject({ imageDataUrl: baseDataUrl, state: cloneState(edState), savedAt: Date.now() });
   }, 800);
 }
+/* 最初の画面の「前回の続きから」 */
+async function updateResumeCard(){
+  const saved=await getProject(), has=!!saved?.imageDataUrl, th=document.getElementById('resumeThumb');
+  document.getElementById('resumeCard').style.display = has ? 'flex' : 'none';
+  if(!has){ th.removeAttribute('src'); return; }
+  th.src=saved.imageDataUrl;
+  const d=new Date(saved.savedAt||Date.now());
+  document.getElementById('resumeTime').textContent=`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')} の編集`;
+}
+async function resumeProject(){
+  const saved=await getProject();
+  if(!saved?.imageDataUrl){ toast('続きが見つからなかったよ'); updateResumeCard(); return; }
+  try{
+    await openEditor(saved.imageDataUrl, migrateState(saved.state));
+    toast('前回の続きから再開したよ');
+  }catch(e){ console.warn(e); toast('復元に失敗しちゃった…'); }
+}
+document.getElementById('resumeBtn').addEventListener('click', resumeProject);
+document.getElementById('resumeDel').addEventListener('click', async ()=>{
+  if(!await confirmModal('前回の続きを消す？ 消すと元に戻せないよ','消す')) return;
+  await clearProject(); await updateResumeCard(); toast('続きを消したよ');
+});
+updateResumeCard();
 /* 前回の続きから復元 */
 (async()=>{
   const saved = await getProject();
@@ -3193,7 +3414,7 @@ function scheduleProjectSave(){
         <button class="btn btn-primary" id="rsYes">続きから再開</button>
       </div>
     `);
-    document.getElementById('rsNo').onclick=async ()=>{ m.close(); await clearProject(); };
+    document.getElementById('rsNo').onclick=async ()=>{ m.close(); await clearProject(); updateResumeCard(); };
     document.getElementById('rsYes').onclick=async ()=>{
       m.close();
       try{
@@ -3282,7 +3503,7 @@ function layerCardHtml(l, idx){
 
     <div data-show-if="text" style="display:${isText?'block':'none'};">
       <label>透かし文字</label>
-      <input type="text" data-field="text" value="${escapeHtml(l.text)}" placeholder="例）@piko_illust">
+      <input type="text" data-field="text" value="${escapeHtml(l.text)}" placeholder="例）@your_name">
       <div class="row-flex" style="margin-top:8px;">
         <div><label>文字色</label><input type="color" data-field="textColor" value="${l.textColor}"></div>
         <div style="flex:2;"><label>フォント</label>
@@ -3950,10 +4171,7 @@ document.getElementById('importFile').addEventListener('change', async e=>{
   }
   await loadWmImages();
   renderNameList(); renderPresetList(); renderWmImgGrid(); updateRulerButtons(); updateShapeButtons(); updateEditOnlyUi(); updateOutlineButton(); updateMosaicModeUi();
-  document.getElementById('autoHideKind').value = appData.hidePrefs?.kind || 'box';
-  document.getElementById('autoHideColor').value = appData.hidePrefs?.color || '#fff176';
-  fillTextureVariantSelect(document.getElementById('autoHideVariant'), appData.hidePrefs?.kind, appData.hidePrefs?.variant||0);
-  updateAutoHideUi(); setBrushOpacity(appData.editorPrefs.brushOpacity,false);
+  syncAutoHideWithTop(); setBrushOpacity(appData.editorPrefs.brushOpacity,false);
   toast('バックアップを読み込んだよ');
 });
 
