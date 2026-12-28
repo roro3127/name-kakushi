@@ -518,6 +518,7 @@
     <label>台紙の形</label><div class="seg"><button type="button" class="mini-btn" data-ds="tall">縦長</button><button type="button" class="mini-btn" data-ds="square">正方形</button><button type="button" class="mini-btn" data-ds="wide">横長</button></div>
     <div class="cut-row"><label>台紙の色</label><input type="color" id="decoBg"><select id="decoBgKind" style="flex:1;"><option value="plain">無地</option><option value="dot">ドット</option><option value="check">チェック</option><option value="stripe">ストライプ</option></select></div>
     <label style="margin-top:10px;">画像のふち</label><div class="seg"><button type="button" class="mini-btn" data-dp="polaroid">チェキ風</button><button type="button" class="mini-btn" data-dp="even">白ふち</button><button type="button" class="mini-btn" data-dp="none">そのまま</button></div>
+    <div class="seg" id="decoLooks" style="margin-top:6px;display:none;"></div>
     <div class="cut-row" style="min-height:44px;"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="decoDateOn" style="width:auto;margin:0;"> 📅 日付も入れる</label><input type="date" class="date-in" id="decoDate" style="flex:1;min-width:0;"></div>
     <div class="toolbar" style="margin-top:8px;"><button type="button" class="btn btn-primary" id="decoPick">🖼️ 画像を選んではじめる</button><button type="button" class="btn btn-outline" id="decoBlank">まっさらではじめる</button></div>
     <p class="small-note" style="line-height:1.7;margin:4px 0 0;">1回に9枚まで選べるよ。ふちや日付は、貼ったあとでも1枚ずつ変えられるよ</p><input type="file" id="fileDecoMulti" accept="image/*" multiple style="display:none;">
@@ -532,7 +533,7 @@
 
   <section id="backupBox" style="margin-top:14px;background:var(--white);border-radius:14px;box-shadow:var(--shadow);padding:18px;">
     <div class="section-title">🗂️ バックアップ</div>
-    <p class="small-note" style="line-height:1.7;margin:0 0 8px;">登録した名前・絵文字・マイスタンプ・マイ透かし画像・フレーム・プリセットをまとめてファイルに保存／復元できるよ。機種変更やブラウザを変えるときに使ってね</p>
+    <p class="small-note" style="line-height:1.7;margin:0 0 8px;">登録した名前・絵文字・マイスタンプ・マイ透かし画像・フレーム・お気に入り加工・プリセットをまとめてファイルに保存／復元できるよ。機種変更やブラウザを変えるときに使ってね</p>
     <div class="toolbar">
       <button class="btn btn-outline" id="btnExport">⬇️ 書き出す（JSON）</button>
       <button class="btn btn-outline" id="btnImport">⬆️ 読み込む</button>
@@ -2326,10 +2327,12 @@ function updateSelBar(){
       ${switchBtnHtml()}
       ${edState.stamps.length>1?'<button class="chip" id="selFront">⬆️ 前へ</button><button class="chip" id="selBack">⬇️ 後ろへ</button>':''}
       <button class="chip" id="selDuplicate">⧉ 複製</button>
-      ${target?.type==='image'?(target?.paste?'<button class="chip" id="selPasteAdjust">📸 ふち・影・日付</button>':'')+'<button class="chip" id="selTrim">✂️ 切り取る</button>':'<button class="chip" id="selEditStamp">✏️ 文字/色</button>'}
+      ${target?.type==='image'?(target?.paste?'<button class="chip" id="selPasteAdjust">📸 ふち・影・日付</button>':'')+'<button class="chip" id="selTrim">✂️ 切り取る</button><button class="chip" id="selLook">⭐ お気に入り</button>'+(edState.stamps.filter(x=>x.type==='image').length>1?'<button class="chip" id="selAlign">🪄 見た目をそろえる</button>':''):'<button class="chip" id="selEditStamp">✏️ 文字/色</button>'}
       <button class="chip" id="selDelete" style="background:#a5504a;border-color:#a5504a;">🗑️ 削除</button>
     `;
     if(document.getElementById('selEditStamp')) document.getElementById('selEditStamp').onclick = ()=> openStampEditModal(selected.id);
+    if(document.getElementById('selLook')) document.getElementById('selLook').onclick = ()=> openLookModal(selected.id);
+    if(document.getElementById('selAlign')) document.getElementById('selAlign').onclick = ()=> openAlignModal(selected.id);
     if(document.getElementById('selTrim')) document.getElementById('selTrim').onclick = ()=> openStampTrim(selected.id);
     if(document.getElementById('selPasteAdjust')) document.getElementById('selPasteAdjust').onclick = ()=> openPasteAdjust(selected.id);
     if(document.getElementById('selFront')){ document.getElementById('selFront').onclick=()=>moveLayer(1); document.getElementById('selBack').onclick=()=>moveLayer(-1); }
@@ -4912,7 +4915,7 @@ function canvasFromImage(img, sx, sy, sw, sh, maxSide=PASTE_MAX_SIDE){
 }
 
 /* 貼る画像の調整画面。crop=trueなら切り抜きから。onDone(croppedCanvas, opt, registerFlag) */
-function openPasteModal({ img, crop=true, opt, isNew=true, base=false, showAll=false, onDone }){
+function openPasteModal({ img, crop=true, opt, isNew=true, base=false, onDone }){
   const o = { ...PASTE_DEFAULTS, ...PHOTO_DEFAULTS, dVal:todayStr(), ...(opt||{}) };
   const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
   const cr = { x0:0, y0:0, x1:W, y1:H };
@@ -4922,7 +4925,7 @@ function openPasteModal({ img, crop=true, opt, isNew=true, base=false, showAll=f
     <div style="text-align:center;background:#e8e2d5;border-radius:10px;padding:6px;">
       <canvas id="pcCrop" style="max-width:100%;max-height:40vh;width:auto;height:auto;touch-action:none;display:inline-block;vertical-align:top;"></canvas>
     </div>`:''}
-    ${photoFormHtml(o, showAll)}
+    ${photoFormHtml(o)}
     <label style="margin-top:10px;">ふちぼかし <span id="pcFeatherV" class="small-note"></span></label>
     <input type="range" id="pcFeather" min="0" max="100" value="${o.feather}">
     <label>角丸 <span id="pcRadiusV" class="small-note"></span></label>
@@ -5044,11 +5047,10 @@ function openPasteModal({ img, crop=true, opt, isNew=true, base=false, showAll=f
     if(op.dOn) await photoFont(op);
     if(!document.getElementById('pcOk')) return;
     clearTimeout(previewTimer);
-    const all = !!document.getElementById('ppAll')?.checked;
     const reg = !!document.getElementById('pcRegister')?.checked;
     const c = cropped();
     m.close();
-    onDone(c, op, reg, all);
+    onDone(c, op, reg);
   };
 }
 
@@ -5093,7 +5095,7 @@ async function openPasteAdjust(id){
   if(!st?.paste?.orig) return;
   const img = await loadImage(st.paste.orig).catch(()=>null);
   if(!img){ toast('元の画像が読み込めなかったよ'); return; }
-  openPasteModal({ img, crop:false, isNew:false, showAll:edState.stamps.filter(x=>x.paste?.orig).length>1, opt:{ ...st.paste, opacity:itemOpacity(st) }, onDone:(c,op,reg,all)=>{
+  openPasteModal({ img, crop:false, isNew:false, opt:{ ...st.paste, opacity:itemOpacity(st) }, onDone:(c,op)=>{
     const baked = bakePaste(c, op);
     checkpoint();
     /* 影の有無で余白が変わるので、見た目の大きさがそろうように調整 */
@@ -5105,7 +5107,7 @@ async function openPasteAdjust(id){
     st.paste = { ...(st.paste.full?{full:st.paste.full}:{}), orig: st.paste.orig, ...op };
     st.opacity = op.opacity;
     requestRender(); scheduleProjectSave(); updateSelBar();
-    if(all) applyPhotoToAll(id, op).then(()=>toast('全部の画像にそろえたよ')); else toast('調整したよ');
+    toast('調整したよ');
   }});
 }
 
@@ -5632,7 +5634,7 @@ function makePhoto(src,o){
 }
 function photoFont(o){ if(!o?.dOn || !document.fonts) return Promise.resolve(); const st=DATE_STYLES[o.dStyle]||DATE_STYLES.film; return loadWithTimeout([document.fonts.load(`40px ${st.font}`, dateText(o.dVal||todayStr(),o.dFmt)||'0')]); }
 /* 貼る画像の調整画面に足す部分 */
-function photoFormHtml(o, showAll){
+function photoFormHtml(o){
   return `<div style="margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:12px;">
     <label style="margin:0 0 4px;">📸 写真風のふち</label>
     <div class="seg" id="ppKind">${[['','なし'],['even','白ふち'],['polaroid','チェキ風']].map(([k,l])=>`<button type="button" class="mini-btn ${o.photo===k?'on':''}" data-pp="${k}">${l}</button>`).join('')}</div>
@@ -5643,7 +5645,6 @@ function photoFormHtml(o, showAll){
       <div class="col-f" style="margin-top:6px;"><div><label>文字</label><select id="pdStyle">${optHtml(styleList(),o.dStyle)}</select></div><div><label>場所</label><select id="pdPos">${optHtml([['photo-r','写真の右下'],['photo-l','写真の左下'],['frame-r','ふちの右下'],['frame-l','ふちの左下'],['frame-c','ふちの真ん中']],o.dPos)}</select></div></div>
       <div class="cut-row"><label>色</label><input type="color" id="pdColor" value="${o.dColor}"><label>大きさ</label><input type="range" id="pdSize" min="0" max="100" value="${o.dSize}"></div>
     </div>
-    ${showAll?`<label style="display:flex;align-items:center;gap:8px;margin:10px 0 0;cursor:pointer;"><input type="checkbox" id="ppAll" style="width:auto;margin:0;"> ほかの画像も全部、同じふち・日付にする</label>`:''}
   </div>`;
 }
 function readPhotoForm(){
@@ -5807,22 +5808,12 @@ async function placePhotos(cs, opt){
   cs.forEach((c,i)=>{
     const baked=bakePaste(c,o), orig=canvasSrc(c), plain=!o.photo&&!o.dOn&&!o.shadow&&!o.radius&&!o.feather, r=Math.floor(i/cols), inRow=r===rows-1?n-r*cols:cols;
     const f=o.photo&&n>1?1.06:.94, bw=fresh?cw*f:W*.42, bh=fresh?ch*f:H*.42, k=Math.min(bw/baked.width,bh/baked.height);
-    const s=normalizeStamp({ id:uid(), type:'image', src:plain?orig:canvasSrc(baked), width:baked.width*k, height:baked.height*k, angle:((n>1&&tilt[i%9])||0), opacity:1, paste:{ ...o, orig },
+    const s=normalizeStamp({ id:uid(), type:'image', src:plain?orig:canvasSrc(baked), width:baked.width*k, height:baked.height*k, angle:((n>1&&tilt[i%9])||0), opacity:o.opacity??1, paste:{ ...o, orig },
       x:fresh ? W/2+cw*(i%cols-(inRow-1)/2) : W/2+W*.05*(i-(n-1)/2), y:fresh ? H*M+ch*(r+.5) : H/2+H*.05*(i-(n-1)/2) });
     edState.stamps.push(s); last=s;
   });
   setTool('move'); selected=fresh?null:{ type:'stamp', id:last.id }; updateSelBar(); requestRender(); scheduleProjectSave();
   toast('画像をタップすると、角のつまみで大きさや向きを変えられるよ');
-}
-/* ほかの貼った画像にも同じふち・日付をつける */
-async function applyPhotoToAll(exceptId, o){
-  const keys=Object.keys(PHOTO_DEFAULTS), pick=Object.fromEntries(keys.map(k=>[k,o[k]]));
-  for(const st of edState.stamps.filter(s=>s.paste?.orig && s.id!==exceptId)){
-    const img=await loadImage(st.paste.orig).catch(()=>null); if(!img||!edState) continue;
-    const c=canvasFromImage(img,0,0,img.naturalWidth,img.naturalHeight), n={ ...st.paste, ...pick }, k=st.width/pasteOuter(c.width,c.height,st.paste).w; if(n.photo){ n.feather=0; n.radius=0; }
-    const b=bakePaste(c,n); st.src=canvasSrc(b); st.width=b.width*k; st.height=b.height*k; st.paste=n;
-  }
-  requestRender(); scheduleProjectSave();
 }
 /* 台紙を作って編集画面を開く */
 async function startPaper(cs){
@@ -5830,7 +5821,7 @@ async function startPaper(cs){
   const [W,H]=COL_SIZES[decoOpt.size], c=makeCanvas(W,H), x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,W,H);
   try{
     await openEditor(c.toDataURL('image/png'), { ...freshState(), inkTop:true, paper:{ bg:decoOpt.bg, kind:decoOpt.bgKind } }, 'deco');
-    if(cs?.length) await placePhotos(cs,{ photo:decoOpt.style==='none'?'':decoOpt.style, dOn:!!decoOpt.date, dVal:$c('decoDate').value||todayStr() }); else setTool('deco');
+    if(cs?.length) await placePhotos(cs,{ ...startLook(), dOn:!!decoOpt.date, dVal:$c('decoDate').value||todayStr() }); else setTool('deco');
     scheduleProjectSave();
   }catch(e){ console.warn(e); toast('編集画面を開けなかったよ'); }
 }
@@ -5956,7 +5947,7 @@ $c('decoTray').onclick=()=>{
   $c('tpOk').onclick=async()=>{ if(!pick.size){ toast('画像を選んでね'); return; } if(pick.size>COL_MAX){ toast(`1回に${COL_MAX}枚までだよ`); return; } m.close(); placePhotos(await trayCanvases([...pick]),lastPhotoStyle()); };
 };
 /* あとから足す画像も、今ある写真と同じふちにする */
-function lastPhotoStyle(){ const p=[...edState.stamps].reverse().find(s=>s.paste)?.paste; return p ? Object.fromEntries([...Object.keys(PHOTO_DEFAULTS),'shadow'].filter(k=>p[k]!==undefined).map(k=>[k,p[k]])) : {}; }
+function lastPhotoStyle(){ const s=[...edState.stamps].reverse().find(isPhotoStamp); return s ? { ...lookOf(s), dVal:s.paste.dVal||todayStr() } : {}; }
 
 /* ---- できあがりから、保存しないで次へ ---- */
 function saveNow(){ clearTimeout(projectSaveTimer); return baseDataUrl&&edState ? putProject({ imageDataUrl:baseDataUrl, state:cloneState(edState), savedAt:Date.now() }) : Promise.resolve(); }
@@ -5973,7 +5964,7 @@ function afterTray(n){
 
 /* ---- 「デコる」の最初の画面 ---- */
 function fillDeco(){
-  document.querySelectorAll('[data-ds]').forEach(b=>b.classList.toggle('on',b.dataset.ds===decoOpt.size)); document.querySelectorAll('[data-dp]').forEach(b=>b.classList.toggle('on',b.dataset.dp===decoOpt.style));
+  document.querySelectorAll('[data-ds]').forEach(b=>b.classList.toggle('on',b.dataset.ds===decoOpt.size)); document.querySelectorAll('[data-dp]').forEach(b=>b.classList.toggle('on',b.dataset.dp===decoOpt.style)); fillDecoLooks();
   $c('decoBg').value=decoOpt.bg; $c('decoBgKind').value=decoOpt.bgKind; $c('decoDateOn').checked=!!decoOpt.date; $c('decoDate').style.display=decoOpt.date?'':'none';
 }
 document.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>{ decoOpt.size=b.dataset.ds; saveDecoPrefs(); fillDeco(); });
@@ -6109,6 +6100,103 @@ function openPaperModal(start){
   draw();
 }
 $c('decoBgBtn').onclick=()=>openPaperModal(false);
+
+/* ==================== ⭐ お気に入り加工・🪄 見た目をそろえる ==================== */
+const LOOK_MAX=30, LOOK_BASE=['feather','radius','shadow','opacity','photo','photoColor','photoSize'], LOOK_DATE=['dOn','dFmt','dStyle','dPos','dSize','dColor'];
+function looks(){ return Array.isArray(appData.looks)?appData.looks:(appData.looks=[]); }
+const pickKeys=(o,ks)=>Object.fromEntries(ks.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]));
+/* 日付そのもの（dVal）は入れない */
+function lookOf(st){ return pickKeys({ ...PASTE_DEFAULTS, ...PHOTO_DEFAULTS, feather:0, radius:0, ...(st.paste||{}), opacity:itemOpacity(st) }, [...LOOK_BASE,...LOOK_DATE]); }
+const isPhotoStamp=st=>st.type==='image' && !!st.paste?.orig && /^data:image\/jpe?g/.test(st.paste.full||st.paste.orig);
+/* 見た目を変えた後の姿を作る（まだ書き込まない） */
+async function buildLook(st, look, o={}){
+  const old={ ...PHOTO_DEFAULTS, feather:0, radius:0, shadow:false, ...(st.paste||{ orig:st.src, ...(st.full?{full:st.full}:{}) }) }, n={ ...old, ...pickKeys(look,LOOK_BASE) };
+  if(o.date!==false){ Object.assign(n,pickKeys(look,LOOK_DATE)); if(n.dOn) n.dVal=o.dVal||(old.dOn&&old.dVal)||todayStr(); }
+  const img=await loadImage(old.orig), c=canvasFromImage(img,0,0,img.naturalWidth,img.naturalHeight); await photoFont(n);
+  const b=bakePaste(c,n), k=o.width ? o.width/b.width : st.width/pasteOuter(c.width,c.height,old).w;
+  return { id:st.id, set:{ src:b===c&&c.width===img.naturalWidth?old.orig:canvasSrc(b), width:b.width*k, height:b.height*k, opacity:n.opacity??1, paste:n } };
+}
+/* まとめて書き込む。「↶」1回で全部戻せる */
+async function applyLooks(ids, look, o){
+  const state=edState, done=[]; let bad=0;
+  for(const id of ids){ const st=edState?.stamps.find(s=>s.id===id); if(!st) continue; try{ done.push(await buildLook(st,look,o)); }catch(e){ console.warn(e); bad++; } }
+  if(!edState || edState!==state) return 0;
+  if(done.length){ checkpoint(); done.forEach(d=>{ const st=edState.stamps.find(s=>s.id===d.id); if(st){ Object.assign(st,d.set); delete st.full; } }); updateSelBar(); requestRender(); scheduleProjectSave(); }
+  if(bad) toast(`${bad}枚は変えられなかったよ`);
+  return done.length;
+}
+/* 選んでいる画像に加工をつけた、小さな見本 */
+async function lookPreview(st, list){
+  const img=await loadImage(st.paste?.orig||st.src), k=Math.min(1,220/Math.max(img.naturalWidth,img.naturalHeight)), c=makeCanvas(img.naturalWidth*k,img.naturalHeight*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const out=new Map(); for(const l of list){ const o={ ...PHOTO_DEFAULTS, ...l.look, dVal:(st.paste?.dOn&&st.paste.dVal)||todayStr() }; await photoFont(o); out.set(l.id,bakePaste(c,o).toDataURL('image/png')); } return out;
+}
+function openLookModal(id){
+  const st=edState?.stamps.find(s=>s.id===id); if(st?.type!=='image') return;
+  const m=showModal(`<h3>⭐ お気に入り加工</h3><p class="small-note" style="margin:0 0 6px;line-height:1.6;" id="lkNote"></p>
+    <input type="text" id="lkSearch" placeholder="お気に入りを検索..." style="display:none;margin-bottom:6px;"><div id="lkGrid" class="wm-img-grid"></div><div id="lkEdit"></div>
+    <div style="margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:12px;"><label style="margin:0 0 4px;">今の見た目を登録</label><div class="row-flex" style="align-items:center;"><input type="text" id="lkName" placeholder="例）やり取り用"><button class="btn btn-primary" id="lkAdd" style="flex:none;">＋ 登録</button></div></div>
+    <div class="modal-actions"><button class="btn btn-outline" id="lkClose">閉じる</button></div>`);
+  let pv=new Map(), edit='', del=false;
+  const change=()=>{ saveData(); fillDeco(); };
+  const draw=()=>{
+    if(!$c('lkGrid')) return; const all=looks(), q=$c('lkSearch').value.trim().toLowerCase(), list=all.filter(l=>!q||l.name.toLowerCase().includes(q)), e=all.find(l=>l.id===edit);
+    $c('lkNote').textContent=all.length?'タップすると、この画像がすぐ同じ見た目になるよ':'まだ登録がないよ。今の見た目に名前をつけて登録してね'; $c('lkSearch').style.display=all.length>5||q?'':'none';
+    $c('lkGrid').innerHTML=list.map(l=>`<div class="wm-img-item ${l.id===edit?'on':''}"><button type="button" class="wm-img-thumb" data-lk="use" data-id="${l.id}"><img src="${pv.get(l.id)||''}" alt="" style="opacity:${l.look.opacity??1};"></button><div class="wm-img-name">${escapeHtml(l.name)}</div><div class="wm-img-acts"><button type="button" class="icon-btn" data-lk="edit" data-id="${l.id}">⚙️</button></div></div>`).join('')||(q?'<p class="small-note">検索に合うお気に入りがないよ</p>':'');
+    $c('lkEdit').innerHTML=!e?'':`<div style="margin-top:8px;padding:10px;border:1px solid var(--coral);border-radius:12px;background:#fff4f1;"><div class="row-flex" style="align-items:center;"><input type="text" id="lkRe" value="${escapeHtml(e.name)}"><button class="btn btn-primary" data-le="name" style="flex:none;">名前を保存</button></div>
+      <div class="seg" style="margin-top:8px;">${del?'<span class="small-note" style="width:100%;">このお気に入りを削除する？（貼った画像はそのままだよ）</span><button type="button" class="mini-btn" data-le="yes" style="color:#a5403a;">削除する</button><button type="button" class="mini-btn" data-le="no">やめる</button>':'<button type="button" class="mini-btn" data-le="over">🔄 今の見た目で上書き</button><button type="button" class="mini-btn" data-le="up">◀ 前へ</button><button type="button" class="mini-btn" data-le="down">後ろへ ▶</button><button type="button" class="mini-btn" data-le="del">🗑️ 削除</button>'}</div></div>`;
+  };
+  const refresh=async()=>{ try{ pv=await lookPreview(st,looks()); }catch(e){ console.warn(e); } draw(); };
+  $c('lkSearch').oninput=draw; $c('lkClose').onclick=()=>m.close();
+  $c('lkGrid').onclick=async e=>{ const b=e.target.closest('[data-lk]'), l=b&&looks().find(x=>x.id===b.dataset.id); if(!l) return;
+    if(b.dataset.lk==='edit'){ edit=edit===l.id?'':l.id; del=false; draw(); return; }
+    m.close(); if(await applyLooks([id],l.look)) toast(`「${l.name}」にしたよ`); };
+  $c('lkEdit').onclick=e=>{ const t=e.target.closest('[data-le]')?.dataset.le, a=looks(), i=a.findIndex(l=>l.id===edit); if(!t||i<0) return;
+    if(t==='name'){ const v=$c('lkRe').value.trim(); if(!v){ toast('名前を入力してね'); return; } a[i].name=v; edit=''; change(); toast('名前を変えたよ'); }
+    else if(t==='over'){ a[i].look=lookOf(st); change(); toast('今の見た目で上書きしたよ'); refresh(); return; }
+    else if(t==='up'||t==='down'){ const j=i+(t==='up'?-1:1); if(a[j]){ [a[i],a[j]]=[a[j],a[i]]; change(); } }
+    else if(t==='del') del=true; else if(t==='no') del=false;
+    else if(t==='yes'){ a.splice(i,1); edit=''; del=false; change(); toast('削除したよ'); }
+    draw(); };
+  $c('lkAdd').onclick=()=>{ const v=$c('lkName').value.trim(); if(!v){ toast('名前を入力してね'); return; } if(looks().length>=LOOK_MAX){ toast(`お気に入りは${LOOK_MAX}個までだよ`); return; }
+    looks().push({ id:uid(), name:v, look:lookOf(st) }); if(!saveData()){ looks().pop(); return; } fillDeco(); $c('lkName').value=''; toast('登録したよ'); refresh(); };
+  draw(); refresh();
+}
+function openAlignModal(id){
+  const st=edState?.stamps.find(s=>s.id===id), others=edState?.stamps.filter(s=>s.type==='image'&&s.id!==id)||[]; if(!st||!others.length) return;
+  const on=new Set(others.filter(isPhotoStamp).map(s=>s.id)); let from='';
+  const m=showModal(`<h3>🪄 見た目をそろえる</h3><label>お手本</label><div class="seg" id="alFrom"><button type="button" class="mini-btn" data-af="">🖼️ 選んだ画像</button>${looks().map(l=>`<button type="button" class="mini-btn" data-af="${l.id}">⭐ ${escapeHtml(l.name)}</button>`).join('')}</div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;"><label style="margin:0;">そろえる画像</label><button type="button" class="mini-btn" id="alAll" style="width:auto;"></button></div><div id="alGrid" class="wm-img-grid"></div>
+    <label style="display:flex;align-items:center;gap:8px;margin:10px 0 0;cursor:pointer;"><input type="checkbox" id="alDate" checked style="width:auto;margin:0;"> 📅 日付もそろえる</label>
+    <label style="display:flex;align-items:center;gap:8px;margin:8px 0 0;cursor:pointer;"><input type="checkbox" id="alWidth" style="width:auto;margin:0;"> ↔️ 横幅も、選んだ画像と同じにする</label>
+    <p class="small-note" id="alNote" style="line-height:1.6;"></p><div class="modal-actions"><button class="btn btn-outline" id="alNo">キャンセル</button><button class="btn btn-primary" id="alOk"></button></div>`);
+  const draw=()=>{
+    document.querySelectorAll('[data-af]').forEach(b=>b.classList.toggle('on',b.dataset.af===from));
+    $c('alGrid').innerHTML=others.map(s=>`<div class="wm-img-item ${on.has(s.id)?'on':''}"><button type="button" class="wm-img-thumb" data-id="${s.id}"><img src="${s.src}" alt=""></button><div class="wm-img-name">${on.has(s.id)?'✅':'　'}</div></div>`).join('');
+    $c('alAll').textContent=on.size===others.length?'全部外す':'全部選ぶ'; $c('alOk').textContent=`${on.size}枚をそろえる`; $c('alOk').disabled=!on.size; $c('alOk').style.opacity=on.size?'':'.5';
+    $c('alNote').textContent=from?'お手本にお気に入りを選ぶと、選んでいる画像も一緒に変わるよ':'場所・傾き・切り取った範囲は、そのままだよ';
+  };
+  $c('alFrom').onclick=e=>{ const b=e.target.closest('[data-af]'); if(b){ from=b.dataset.af; draw(); } };
+  $c('alGrid').onclick=e=>{ const b=e.target.closest('[data-id]'); if(!b) return; const i=b.dataset.id; on.has(i)?on.delete(i):on.add(i); draw(); };
+  $c('alAll').onclick=()=>{ const all=on.size===others.length; on.clear(); if(!all) others.forEach(s=>on.add(s.id)); draw(); };
+  $c('alNo').onclick=()=>m.close();
+  $c('alOk').onclick=async()=>{
+    if(!on.size) return; const l=from&&looks().find(x=>x.id===from), date=$c('alDate').checked, same=$c('alWidth').checked; m.close();
+    let width=0; if(same) width=l ? (await buildLook(st,l.look,{date})).set.width : st.width;
+    const n=await applyLooks(l?[id,...on]:[...on], l?l.look:lookOf(st), { date, width, dVal:!l&&st.paste?.dOn?st.paste.dVal:'' }); if(n) toast('見た目をそろえたよ。戻したい時は「↶」を押してね');
+  };
+  draw();
+}
+/* 「デコる」の最初の画面で選んだふち */
+function startLook(){
+  const l=/^look:/.test(decoOpt.style)&&looks().find(x=>'look:'+x.id===decoOpt.style);
+  return l ? { ...l.look } : { photo:['none'].includes(decoOpt.style)?'':/^look:/.test(decoOpt.style)?'polaroid':decoOpt.style };
+}
+function fillDecoLooks(){
+  if(/^look:/.test(decoOpt.style) && !looks().some(l=>'look:'+l.id===decoOpt.style)) decoOpt.style='polaroid';
+  $c('decoLooks').innerHTML=looks().map(l=>`<button type="button" class="mini-btn ${decoOpt.style==='look:'+l.id?'on':''}" data-lkp="${l.id}">⭐ ${escapeHtml(l.name)}</button>`).join(''); $c('decoLooks').style.display=looks().length?'':'none';
+}
+$c('decoLooks').addEventListener('click',e=>{ const b=e.target.closest('[data-lkp]'), l=b&&looks().find(x=>x.id===b.dataset.lkp); if(!l) return; decoOpt.style='look:'+l.id; decoOpt.date=!!l.look.dOn; saveDecoPrefs(); fillDeco(); });
+fillDeco();
 </script>
 </body>
 </html>
