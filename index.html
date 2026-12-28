@@ -218,7 +218,7 @@
   #ocrOverlay .obar-bg{ width:min(280px,80%); height:8px; background:rgba(255,255,255,.15); border-radius:8px; overflow:hidden; }
   #ocrOverlay .obar{ height:100%; width:0%; background:var(--coral); transition:.15s; }
   #ocrOverlay .olabel{ font-size:.78rem; color:#cfc7ba; }
-  .tab-btn{ font-size:.86rem; white-space:nowrap; }
+  .tab-btn{ font-size:clamp(.66rem,3.05vw,.86rem); white-space:nowrap; padding-left:2px; padding-right:2px; min-width:0; }
   .stitch-list{ display:flex; gap:8px; overflow-x:auto; padding:10px 2px 4px; }
   .stitch-item{ flex:none; width:96px; border:1px solid var(--line); border-radius:12px; background:var(--paper); padding:6px; position:relative; }
   .stitch-item img{ width:100%; height:110px; object-fit:contain; background:#fff; border-radius:8px; display:block; }
@@ -247,6 +247,12 @@
     box-shadow:0 1px 3px rgba(0,0,0,.25); transition:left .2s; }
   input.switch:checked{ background:var(--coral); }
   input.switch:checked::after{ left:23px; }
+  .cut-bg0,.cut-p0 .wm-img-thumb,.cut-out{ background-color:#fff; background-image:linear-gradient(45deg,#ddd 25%,transparent 25%,transparent 75%,#ddd 75%),linear-gradient(45deg,#ddd 25%,transparent 25%,transparent 75%,#ddd 75%); background-size:16px 16px; background-position:0 0,8px 8px; }
+  .cut-bg1,.cut-p1 .wm-img-thumb{ background:#3a3229; } .cut-bg2,.cut-p2 .wm-img-thumb{ background:#ffb5af; }
+  .cut-out{ border-radius:8px; padding:4px; text-align:center; } .cut-out img{ max-width:100%; max-height:200px; }
+  .cut-row{ display:flex; align-items:center; gap:8px; margin-top:8px; font-size:.78rem; } .cut-row label{ flex:none; margin:0; } .cut-row input[type=range]{ flex:1; min-width:60px; accent-color:var(--coral); }
+  .sm-row{ display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px solid var(--line); } .sm-row img{ width:46px; height:46px; object-fit:contain; background:#eee6da; border-radius:8px; flex:none; } .sm-name{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.88rem; }
+  #rmFmt .mini-btn{ flex:1; line-height:1.5; padding:7px 6px; }
   .wm-img-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(92px,1fr)); gap:8px; margin-top:8px; }
   .wm-img-item{ border:1px solid var(--line); border-radius:12px; background:var(--paper); padding:6px; display:flex; flex-direction:column; gap:4px; }
   .wm-img-item.on{ border-color:var(--coral); box-shadow:0 0 0 2px rgba(232,119,106,.25); }
@@ -269,6 +275,7 @@
   <button class="tab-btn active" data-tab="hide">🙈 名前隠し</button>
   <button class="tab-btn" data-tab="wm">💧 透かし</button>
   <button class="tab-btn" data-tab="stitch">🧩 つなげる</button>
+  <button class="tab-btn" data-tab="cut">✂️ 切り抜き</button>
 </div>
 
 <main>
@@ -446,6 +453,52 @@
     </div>
   </section>
 
+  <section id="panel-cut" class="panel">
+    <div class="section-title">✂️ 切り抜き・背景透過</div>
+    <p class="small-note" style="line-height:1.7;margin:0 0 8px;">白や1色の背景を消して、イラストだけにできるよ。並んだイラストを1つずつに分けて、スタンプにすることもできるよ</p>
+    <div class="dropzone" id="dropzoneCut" style="padding:22px 14px;">タップしてイラストを選んでね<input type="file" id="fileCut" accept="image/*" style="display:none;"></div>
+    <button class="btn btn-outline" id="cutPaste" type="button" style="width:100%;margin-top:8px;">📋 コピーした画像を貼り付け</button>
+    <p class="small-note" style="line-height:1.7;margin:6px 0 0;">背景が描いてある絵は、iPhoneの写真アプリで人物を長押し →「コピー」→ 上のボタンで貼り付けてね</p>
+    <div id="cutArea" style="display:none;">
+      <div class="divider"></div>
+      <div class="section-title">① 背景を消す</div>
+      <button class="btn btn-primary" id="cutAuto" type="button" style="width:100%;">🪄 まわりの背景を自動で消す</button>
+      <div class="seg" id="cutTools" style="margin-top:8px;">
+        <button type="button" class="mini-btn on" data-ct="wand">👆 タップで消す</button>
+        <button type="button" class="mini-btn" data-ct="erase">🧽 消す</button>
+        <button type="button" class="mini-btn" data-ct="restore">🖌️ 戻す</button>
+        <button type="button" class="mini-btn" data-ct="frame">▭ 枠で囲む</button>
+      </div>
+      <div class="cut-row" id="cutTolRow"><label>消す広さ</label><input type="range" id="cutTol" min="2" max="90" value="22"><span id="cutTolV">22</span></div>
+      <div class="cut-row" id="cutSizeRow" style="display:none;"><label>ブラシの太さ</label><input type="range" id="cutSize" min="6" max="90" value="28"></div>
+      <p class="small-note" id="cutHint" style="margin:6px 0 0;line-height:1.6;"></p>
+      <div class="zoomRow">
+        <button id="cutZoomOut" type="button">－</button><span class="zlabel" id="cutZoomV">100%</span><button id="cutZoomIn" type="button">＋</button>
+        <button id="cutUndo" type="button" disabled style="width:auto;padding:0 10px;margin-left:auto;font-size:.78rem;">↶ 戻る</button>
+        <button id="cutBgBtn" type="button" title="後ろの色を変えて、消し残しを探す" style="width:auto;padding:0 10px;font-size:.78rem;">🎨 後ろの色</button>
+      </div>
+      <div class="canvas-wrap" id="cutWrap" style="max-height:60vh;"><canvas id="cutCanvas" class="cut-bg0" style="touch-action:none;"></canvas></div>
+      <button class="mini-btn" id="cutReset" type="button" style="margin-top:8px;">↺ 最初からやり直す</button>
+      <div class="divider"></div>
+      <div class="section-title">② 分ける・フチをつける</div>
+      <div class="toolbar" style="margin-top:4px;">
+        <button class="btn btn-outline" id="cutSplit" type="button">🧩 1つずつに分ける</button>
+        <button class="btn btn-outline" id="cutWhole" type="button">全体で1つにする</button>
+      </div>
+      <div class="cut-row" id="cutGapRow" style="display:none;"><label>近いパーツをまとめる</label><input type="range" id="cutGap" min="0" max="14" value="3"></div>
+      <div class="cut-row"><label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="cutEdgeOn" style="width:auto;margin:0;"> 白フチをつける</label><input type="range" id="cutEdge" min="1" max="10" value="3" style="display:none;"></div>
+      <div id="cutPieces" class="wm-img-grid cut-p0"></div>
+      <div class="divider"></div>
+      <div class="section-title">③ 使う</div>
+      <div class="toolbar" style="margin-top:4px;">
+        <button class="btn btn-primary" id="cutStamp" type="button">😊 マイスタンプに登録</button>
+        <button class="btn btn-outline" id="cutPlace" type="button">📎 画像に貼る</button>
+        <button class="btn btn-outline" id="cutSave" type="button">⬇️ 透過PNGで保存</button>
+      </div>
+      <input type="file" id="cutPlaceFile" accept="image/*" style="display:none;">
+    </div>
+  </section>
+
   <section id="backupBox" style="margin-top:14px;background:var(--white);border-radius:14px;box-shadow:var(--shadow);padding:18px;">
     <div class="section-title">🗂️ バックアップ</div>
     <p class="small-note" style="line-height:1.7;margin:0 0 8px;">登録した名前・絵文字・マイスタンプ・マイ透かし画像・プリセットをまとめてファイルに保存／復元できるよ。機種変更やブラウザを変えるときに使ってね</p>
@@ -588,7 +641,7 @@ function loadData(){
     d.names.forEach(n=>{ if(n.hideKind==='flowers' || n.hideKind==='daisy') n.hideKind='gingham'; });
     d.wmPresets = d.wmPresets||[];
     d.customEmojis = Array.isArray(d.customEmojis) ? d.customEmojis.filter(x=>x && x.id && x.text) : [];
-    d.customStamps = Array.isArray(d.customStamps) ? d.customStamps.filter(x=>x && x.id && x.src) : [];
+    d.customStamps = Array.isArray(d.customStamps) ? d.customStamps.filter(x=>x && x.id && (x.src || x.stored)) : [];
     if(d.hidePrefs && (d.hidePrefs.kind==='flowers' || d.hidePrefs.kind==='daisy')) d.hidePrefs.kind='gingham';
     d.hidePrefs = {
       kind: d.hidePrefs?.kind || 'box',
@@ -602,10 +655,11 @@ function loadData(){
 }
 function saveData(){
   try{
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+    /* 別の場所に保存できたスタンプの画像は、ここには入れない */
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(appData, (k,v)=> k==='customStamps' && Array.isArray(v) ? v.map(x=>x.stored ? { ...x, src:undefined } : x) : v));
     return true;
   }catch(e){
-    toast('保存容量がいっぱいみたい。マイスタンプを少し減らしてね');
+    toast('保存容量がいっぱいみたい。いらない登録を少し減らしてね');
     return false;
   }
 }
@@ -695,6 +749,18 @@ function showResultModal(canvas, filename){
     if(appData.editorPrefs){ appData.editorPrefs.saveFormat=b.dataset.fmt; saveData(); }
   });
   setFmt(appData.editorPrefs?.saveFormat==='jpeg' ? 'jpeg' : 'png');
+  /* 両方の容量を出して、合う方におすすめをつける */
+  setTimeout(()=>{
+    try{
+      const png=cache.png||(cache.png=encodeCanvas(canvas,'png')), jpg=cache.jpeg||(cache.jpeg=encodeCanvas(canvas,'jpeg'));
+      if(png.length<100 || jpg.length<100) return;
+      const best = png.length<=jpg.length*3 ? 'png' : 'jpeg'; /* 文字のスクショは差が小さいのでPNG、写真やイラストは差が大きいのでJPEG */
+      document.querySelectorAll('#rmFmt [data-fmt]').forEach(b=>{
+        const f=b.dataset.fmt;
+        b.innerHTML=`${f==='png'?'高画質（PNG）':'軽め（JPEG）'}<br>約${sizeLabel(f==='png'?png:jpg)}${f===best?' ⭐おすすめ':''}`;
+      });
+    }catch(e){ console.warn(e); }
+  },60);
   document.getElementById('rmClose').onclick=()=>m.close();
 }
 function shadeColor(hex, percent){
@@ -2001,7 +2067,7 @@ function renderStampChips(){
   const choices=[
     ...appData.customEmojis.map(x=>({type:'text',key:'emoji-'+x.id,label:x.text,text:x.text,fontSize:52,color:'#3a3229'})),
     ...appData.names.filter(n=>n.alias).map(n=>({type:'text',key:'name-'+n.id,label:n.alias,text:n.alias,fontSize:30,color:'#3a3229',opacity:n.aliasOpacity??1})),
-    ...appData.customStamps.map(x=>({type:'image',key:'img-'+x.id,label:x.name||'画像',src:x.src,ratio:x.ratio||1,opacity:x.opacity??1})),
+    ...appData.customStamps.filter(x=>x.src).map(x=>({type:'image',key:'img-'+x.id,label:x.name||'画像',src:x.src,ratio:x.ratio||1,opacity:x.opacity??1})),
   ];
   if(!stampChoice && choices.length) stampChoice=choices[0];
   choices.forEach(ch=>{
@@ -2137,34 +2203,20 @@ document.getElementById('stampCustom').addEventListener('click', ()=>{
 document.getElementById('stampImageAdd').onclick=()=>document.getElementById('stampImageInput').click();
 document.getElementById('stampImageInput').addEventListener('change', async e=>{
   const file=e.target.files?.[0]; e.target.value=''; if(!file)return;
-  if(appData.customStamps.length>=12){toast('マイスタンプは12個までだよ');return;}
   if(!file.type.startsWith('image/')){toast('画像ファイルを選んでね');return;}
   try{
     const src=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});
     const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=src;});
-    const max=512, scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+    const max=900, scale=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
     const w=Math.max(1,Math.round(img.naturalWidth*scale)), h=Math.max(1,Math.round(img.naturalHeight*scale));
     const c=document.createElement('canvas'); c.width=w;c.height=h; const cx=c.getContext('2d'); cx.drawImage(img,0,0,w,h);
     const data=c.toDataURL('image/png');
-    if(data.length>650000){toast('画像が大きすぎるみたい。もう少し小さい画像を使ってね');return;}
-    const item={id:uid(),name:(file.name||'マイスタンプ').replace(/\.[^.]+$/,''),src:data,ratio:w/h};
-    appData.customStamps.push(item);
-    if(!saveData()){appData.customStamps.pop();return;}
+    const item=await addCustomStamp({ name:(file.name||'マイスタンプ').replace(/\.[^.]+$/,''), src:data, ratio:w/h });
+    if(!item) return;
     stampChoice={type:'image',key:'img-'+item.id,label:item.name,src:item.src,ratio:item.ratio};
     renderStampChips(); toast('マイスタンプに追加したよ');
   }catch(err){toast('画像を読み込めなかったよ');}
 });
-document.getElementById('stampManage').onclick=()=>{
-  const rows=appData.customStamps.map(x=>`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);"><img src="${x.src}" style="width:44px;height:44px;object-fit:contain;background:#fff;border-radius:8px;"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(x.name||'マイスタンプ')}</span><button class="mini-btn stamp-del" data-id="${x.id}">削除</button></div>`).join('');
-  const m=showModal(`<h3>マイスタンプ管理</h3>${rows||'<p class="small-note">追加した画像スタンプはまだないよ。</p>'}<p class="small-note">透過PNGを使うと、背景なしで綺麗に置けるよ。最大12個まで保存できます。</p><div class="modal-actions"><button class="btn btn-primary" id="smClose">閉じる</button></div>`);
-  document.getElementById('smClose').onclick=()=>m.close();
-  document.querySelectorAll('.stamp-del').forEach(b=>b.onclick=()=>{
-    const id=b.dataset.id; appData.customStamps=appData.customStamps.filter(x=>x.id!==id); saveData();
-    if(stampChoice?.key==='img-'+id) stampChoice=null;
-    renderStampChips(); m.close(); toast('マイスタンプから削除したよ');
-  });
-};
-
 /* ---------- 選択バー ---------- */
 /* ---------- 重なっているものの切り替え ---------- */
 let selPoint=null; /* 最後にさわった場所 */
@@ -4157,18 +4209,23 @@ document.getElementById('importFile').addEventListener('change', async e=>{
   if(!ok) return;
   const backup = localStorage.getItem(STORAGE_KEY);
   try{
+    for(const x of (Array.isArray(incoming.customStamps) ? incoming.customStamps : [])){
+      if(!x?.id || !x.src) continue;
+      try{ await stampTx('readwrite', st=>st.put({ id:x.id, src:x.src })); x.stored=true; delete x.src; }catch(e){ x.stored=false; }
+    }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(incoming));
     appData = loadData();
     appData.editorPrefs = Object.assign({ brushRuler:false, mosaicRuler:false, brushOpacity:100, shapeDash:false, shapeFill:false, editOnly:false, brushOutline:'', mosaicMode:'line' }, appData.editorPrefs||{});
     if(!saveData()) throw new Error('save');
   }catch(err){
     if(backup) localStorage.setItem(STORAGE_KEY, backup);
-    appData = loadData();
+    appData = loadData(); await hydrateStamps();
     toast('読み込みに失敗しちゃった…'); return;
   }
   if(Array.isArray(data.wmImages)){
     for(const it of data.wmImages){ if(it && it.id && it.src) await putWmImage(it); }
   }
+  await hydrateStamps();
   await loadWmImages();
   renderNameList(); renderPresetList(); renderWmImgGrid(); updateRulerButtons(); updateShapeButtons(); updateEditOnlyUi(); updateOutlineButton(); updateMosaicModeUi();
   syncAutoHideWithTop(); setBrushOpacity(appData.editorPrefs.brushOpacity,false);
@@ -4949,16 +5006,10 @@ function placePastedStamp(croppedCanvas, opt, register){
   selected = { type:'stamp', id:st.id };
   updateSelBar(); requestRender(); scheduleProjectSave();
   if(register){
-    if(appData.customStamps.length>=12){ toast('貼ったよ。マイスタンプは12個までだから登録はできなかったよ'); return; }
-    const sc = Math.min(1, 512/Math.max(baked.width, baked.height));
+    const sc = Math.min(1, 900/Math.max(baked.width, baked.height));
     const c = document.createElement('canvas'); c.width=Math.max(1,Math.round(baked.width*sc)); c.height=Math.max(1,Math.round(baked.height*sc));
     c.getContext('2d').drawImage(baked,0,0,c.width,c.height);
-    const data = c.toDataURL('image/png');
-    const item = { id:uid(), name:'貼った画像', src:data, ratio:c.width/c.height, opacity:opt.opacity };
-    appData.customStamps.push(item);
-    if(!saveData()){ appData.customStamps.pop(); toast('貼ったよ。マイスタンプへの登録は容量の都合でできなかったよ'); return; }
-    renderStampChips();
-    toast('貼ったよ。マイスタンプにも登録したよ');
+    addCustomStamp({ name:'貼った画像', src:c.toDataURL('image/png'), ratio:c.width/c.height, opacity:opt.opacity }).then(it=>{ if(it) toast('貼ったよ。マイスタンプにも登録したよ'); });
   } else {
     toast('貼ったよ。ドラッグで移動、選択バーで大きさや回転を変えられるよ');
   }
@@ -4994,6 +5045,474 @@ async function openPasteAdjust(id){
   }});
 }
 
+
+/* ==================== マイスタンプの保存（画像はIndexedDB、名前などは今まで通り） ==================== */
+const STAMP_MAX = 200;
+function openStampDb(){
+  return new Promise((resolve,reject)=>{
+    const req = indexedDB.open('naishoStamps_v1', 1);
+    req.onupgradeneeded = ()=>{ req.result.createObjectStore('stamps', { keyPath:'id' }); };
+    req.onsuccess = ()=>resolve(req.result);
+    req.onerror = ()=>reject(req.error);
+  });
+}
+async function stampTx(mode, fn){
+  const db = await openStampDb();
+  try{
+    return await new Promise((resolve,reject)=>{
+      const tx = db.transaction('stamps', mode); let r;
+      r = fn(tx.objectStore('stamps'));
+      tx.oncomplete = ()=>resolve(r?.result);
+      tx.onerror = tx.onabort = ()=>reject(tx.error);
+    });
+  } finally { db.close(); }
+}
+/* 今までlocalStorageにあった画像を引っ越す。書き込めたものだけ印をつけるので、失敗しても元の画像は消えない */
+async function hydrateStamps(){
+  let changed=false, saved=new Map();
+  try{ (await stampTx('readonly', st=>st.getAll())||[]).forEach(x=>saved.set(x.id, x.src)); }catch(e){ console.warn(e); }
+  for(const x of appData.customStamps){
+    if(x.src && !x.stored){
+      try{ await stampTx('readwrite', st=>st.put({ id:x.id, src:x.src })); x.stored=true; changed=true; }catch(e){ console.warn(e); }
+    } else if(!x.src && saved.has(x.id)) x.src=saved.get(x.id);
+  }
+  if(changed) saveData();
+  renderStampChips();
+}
+async function addCustomStamp({ name, src, ratio, opacity }){
+  if(appData.customStamps.length>=STAMP_MAX){ toast(`マイスタンプは${STAMP_MAX}個までだよ。「⚙️ 管理」で減らしてね`); return null; }
+  const item={ id:uid(), name:name||'マイスタンプ', src, ratio, opacity:opacity??1 };
+  try{ await stampTx('readwrite', st=>st.put({ id:item.id, src })); item.stored=true; }
+  catch(e){ console.warn(e); toast('登録できなかったよ（スマホの空き容量を確認してね）'); return null; }
+  appData.customStamps.push(item);
+  if(!saveData()){ appData.customStamps.pop(); return null; }
+  renderStampChips();
+  return item;
+}
+function openStampManager(){
+  const m=showModal(`<h3>マイスタンプ管理</h3>
+    <input type="text" id="smSearch" placeholder="名前で検索...">
+    <div id="smList" style="max-height:50vh;overflow:auto;margin-top:6px;"></div>
+    <p class="small-note">「✂️ 切り抜き」タブで、背景を消したイラストも登録できるよ（${STAMP_MAX}個まで）</p>
+    <div class="modal-actions"><button class="btn btn-primary" id="smClose">閉じる</button></div>`);
+  const draw=()=>{
+    const q=document.getElementById('smSearch').value.trim().toLowerCase();
+    const list=appData.customStamps.filter(x=>x.src && (!q || (x.name||'').toLowerCase().includes(q)));
+    document.getElementById('smList').innerHTML = list.length ? list.map(x=>`<div class="sm-row"><img src="${x.src}" alt=""><span class="sm-name">${escapeHtml(x.name||'マイスタンプ')}</span><button class="icon-btn" data-sm="edit" data-id="${x.id}" title="名前を変える">✏️</button><button class="icon-btn" data-sm="del" data-id="${x.id}" title="削除">🗑️</button></div>`).join('')
+      : `<p class="small-note">${appData.customStamps.length?'検索に合うスタンプがないよ':'まだ登録がないよ'}</p>`;
+  };
+  document.getElementById('smSearch').addEventListener('input', draw);
+  document.getElementById('smList').addEventListener('click', e=>{
+    const b=e.target.closest('[data-sm]'); if(!b) return;
+    const x=appData.customStamps.find(s=>s.id===b.dataset.id), row=b.closest('.sm-row'); if(!x) return;
+    if(b.dataset.sm==='edit'){
+      row.innerHTML=`<input type="text" value="${escapeHtml(x.name||'')}" style="flex:1;min-width:0;"><button class="btn btn-primary" style="flex:none;padding:8px 12px;">OK</button>`;
+      row.querySelector('button').onclick=()=>{ const v=row.querySelector('input').value.trim(); if(!v){ toast('名前を入力してね'); return; } x.name=v; saveData(); renderStampChips(); draw(); };
+    } else {
+      row.innerHTML=`<span style="flex:1;font-size:.85rem;">「${escapeHtml(x.name||'マイスタンプ')}」を削除する？</span><button class="btn btn-outline" data-n style="flex:none;padding:7px 10px;">やめる</button><button class="btn btn-danger" data-y style="flex:none;padding:7px 10px;">削除</button>`;
+      row.querySelector('[data-n]').onclick=draw;
+      row.querySelector('[data-y]').onclick=()=>{
+        appData.customStamps=appData.customStamps.filter(s=>s.id!==x.id); saveData();
+        stampTx('readwrite', st=>st.delete(x.id)).catch(()=>{});
+        if(stampChoice?.key==='img-'+x.id) stampChoice=null;
+        renderStampChips(); draw(); toast('削除したよ');
+      };
+    }
+  });
+  document.getElementById('smClose').onclick=()=>m.close();
+  draw();
+}
+document.getElementById('stampManage').onclick=openStampManager;
+hydrateStamps();
+
+/* ==================== ✂️ 切り抜き（背景透過・1つずつ分ける・スタンプ化） ==================== */
+const CUT_MAX_PX = 6000000;
+let cut=null;      /* {w,h,orig,img(ImageData),src(canvas),hist,wand,name} */
+let cutTool='wand', cutZoom=1, cutPieces=[], cutLabels=null, cutDraft=null, cutBg=0;
+const $c=(id)=>document.getElementById(id);
+const cutCanvas=$c('cutCanvas'), cutWrap=$c('cutWrap');
+
+async function loadCutImage(blob){
+  let img, url;
+  try{ ({ img, url } = await loadImageFromFile(blob)); }catch(e){ toast('画像を読み込めなかったよ'); return; }
+  const k=Math.min(1, Math.sqrt(CUT_MAX_PX/(img.naturalWidth*img.naturalHeight)));
+  const w=Math.max(1,Math.round(img.naturalWidth*k)), h=Math.max(1,Math.round(img.naturalHeight*k));
+  const src=document.createElement('canvas'); src.width=w; src.height=h;
+  const x=src.getContext('2d', { willReadFrequently:true }); x.imageSmoothingQuality='high'; x.drawImage(img,0,0,w,h);
+  URL.revokeObjectURL(url);
+  const im=x.getImageData(0,0,w,h);
+  let clear=0; for(let i=3;i<im.data.length;i+=4) if(im.data[i]<20) clear++;
+  cut={ w, h, src, img:im, orig:new Uint8ClampedArray(im.data), hist:[], wand:null, name:(blob.name||'切り抜き').replace(/\.[^.]+$/,'') };
+  cutPieces=[]; cutLabels=null; cutDraft=null;
+  cutCanvas.width=w; cutCanvas.height=h;
+  $c('cutArea').style.display='block';
+  const already = clear > w*h*.02;
+  setCutTool('wand');
+  /* 縦長でも全体が見える大きさから始める */
+  setCutZoom(Math.min(1, (window.innerHeight*.55)/(h/w*Math.max(1,cutWrap.clientWidth))));
+  cutChanged();
+  toast(already ? 'もう背景が透けてる画像だよ。このまま使えるよ' : '消したい背景をタップするか、「まわりの背景を自動で消す」を押してね');
+}
+/* ---- 履歴 ---- */
+function cutPush(){
+  cut.hist.push(new Uint8ClampedArray(cut.img.data));
+  const max=Math.max(3, Math.min(20, Math.floor(110e6/cut.img.data.length)));
+  while(cut.hist.length>max) cut.hist.shift();
+  $c('cutUndo').disabled=false;
+}
+function cutUndo(){
+  if(!cut?.hist.length) return;
+  cut.img.data.set(cut.hist.pop()); cut.wand=null;
+  $c('cutUndo').disabled=!cut.hist.length;
+  cutChanged();
+}
+function cutChanged(){ cut.src.getContext('2d').putImageData(cut.img,0,0); drawCut(); scheduleCutPieces(); }
+/* ---- 背景を消す ---- */
+/* seedsからつながっている、色が近い所を透明にする。ふちは背景色を抜いてなじませる */
+function cutFlood(seeds, col, tol){
+  const { w, h }=cut, d=cut.img.data, N=w*h, gone=new Uint8Array(N), stack=new Int32Array(N);
+  const [R,G,B]=col, t2=tol*tol*3;
+  const ok=(p)=>{ const i=p*4; if(gone[p] || d[i+3]<20) return false; const a=d[i]-R,b=d[i+1]-G,c=d[i+2]-B; return a*a+b*b+c*c<=t2; };
+  let sp=0, count=0;
+  for(const s of seeds) if(ok(s)){ gone[s]=1; stack[sp++]=s; }
+  while(sp){
+    const p=stack[--sp], x=p%w; count++;
+    if(x>0 && ok(p-1)){ gone[p-1]=1; stack[sp++]=p-1; }
+    if(x<w-1 && ok(p+1)){ gone[p+1]=1; stack[sp++]=p+1; }
+    if(p>=w && ok(p-w)){ gone[p-w]=1; stack[sp++]=p-w; }
+    if(p<N-w && ok(p+w)){ gone[p+w]=1; stack[sp++]=p+w; }
+  }
+  if(!count) return 0;
+  /* ふちの2px：いちばん背景から遠い近所の色を「本当の色」とみて、背景がまざった割合を求める */
+  const band=[], mark=new Uint8Array(N);
+  let front=[];
+  for(let p=0;p<N;p++) if(gone[p]) front.push(p);
+  for(let r=0;r<2;r++){
+    const next=[];
+    for(const p of front){
+      const x=p%w;
+      for(const q of [x>0?p-1:-1, x<w-1?p+1:-1, p-w, p+w]) if(q>=0 && q<N && !gone[q] && !mark[q] && d[q*4+3]>=20){ mark[q]=1; band.push(q); next.push(q); }
+    }
+    front=next;
+  }
+  const out=[];
+  for(const p of band){
+    const x=p%w, y=(p-x)/w; let best=0, F=-1;
+    for(let yy=Math.max(0,y-3); yy<=Math.min(h-1,y+3); yy++) for(let xx=Math.max(0,x-3); xx<=Math.min(w-1,x+3); xx++){
+      const q=yy*w+xx; if(gone[q] || d[q*4+3]<20) continue;
+      const i=q*4, a=d[i]-R,b=d[i+1]-G,c=d[i+2]-B, s=a*a+b*b+c*c; if(s>best){ best=s; F=i; }
+    }
+    if(F<0 || best<2700) continue;
+    const i=p*4, fx=d[F]-R, fy=d[F+1]-G, fz=d[F+2]-B;
+    const al=((d[i]-R)*fx+(d[i+1]-G)*fy+(d[i+2]-B)*fz)/best;
+    if(al>=.96) continue;
+    const A=Math.max(0,al);
+    out.push(i, A, A>.02?R+(d[i]-R)/A:d[F], A>.02?G+(d[i+1]-G)/A:d[F+1], A>.02?B+(d[i+2]-B)/A:d[F+2]);
+  }
+  for(let k=0;k<out.length;k+=5){ const i=out[k]; d[i]=out[k+2]; d[i+1]=out[k+3]; d[i+2]=out[k+4]; d[i+3]*=out[k+1]; }
+  for(let p=0;p<N;p++) if(gone[p]) d[p*4+3]=0;
+  return count;
+}
+function runWand(seeds, col, isAuto){
+  cutPush();
+  const n=cutFlood(seeds, col, +$c('cutTol').value);
+  if(!n){ cut.hist.pop(); $c('cutUndo').disabled=!cut.hist.length; toast('消せる所がなかったよ'); return; }
+  cut.wand={ seeds, col };
+  cutChanged();
+  if(isAuto) toast('まわりの背景を消したよ。残った所はタップで消せるよ');
+}
+function cutTapWand(x,y){
+  const p=y*cut.w+x, d=cut.img.data, i=p*4;
+  if(d[i+3]<20){ toast('そこはもう透明だよ'); return; }
+  runWand([p], [d[i],d[i+1],d[i+2]], false);
+}
+/* 画像のふちで一番多い色を背景とみなす */
+function cutAuto(){
+  if(!cut) return;
+  const { w,h }=cut, d=cut.img.data, edge=[];
+  for(let x=0;x<w;x++) edge.push(x,(h-1)*w+x);
+  for(let y=1;y<h-1;y++) edge.push(y*w,y*w+w-1);
+  const bins=new Map(); let solid=0;
+  for(const p of edge){ const i=p*4; if(d[i+3]<20) continue; solid++;
+    const k=(d[i]>>4)<<8|(d[i+1]>>4)<<4|d[i+2]>>4; let b=bins.get(k); if(!b) bins.set(k,b=[0,0,0,0]); b[0]++; b[1]+=d[i]; b[2]+=d[i+1]; b[3]+=d[i+2]; }
+  if(!solid){ toast('まわりはもう透明だよ'); return; }
+  const top=[...bins.values()].sort((a,b)=>b[0]-a[0])[0];
+  if(top[0]<solid*.3) toast('背景がいろんな色みたい。きれいに抜けないかも💦');
+  runWand(edge, [top[1]/top[0],top[2]/top[0],top[3]/top[0]], true);
+}
+$c('cutAuto').addEventListener('click', cutAuto);
+let cutTolTimer=null;
+$c('cutTol').addEventListener('input', ()=>{
+  $c('cutTolV').textContent=$c('cutTol').value;
+  if(!cut?.wand || !cut.hist.length) return;
+  clearTimeout(cutTolTimer);
+  cutTolTimer=setTimeout(()=>{ /* 最後に消した所を、新しい広さでやり直す */
+    if(!cut?.wand || !cut.hist.length) return;
+    cut.img.data.set(cut.hist[cut.hist.length-1]);
+    cutFlood(cut.wand.seeds, cut.wand.col, +$c('cutTol').value); cutChanged();
+  }, 90);
+});
+/* ---- 指で消す・戻す ---- */
+function cutBrush(a, b){
+  const r=+$c('cutSize').value/2 / cutCanvas.getBoundingClientRect().width*cut.w, { w,h }=cut, d=cut.img.data, o=cut.orig, erase=cutTool==='erase';
+  const x0=Math.max(0,Math.floor(Math.min(a.x,b.x)-r-1)), x1=Math.min(w-1,Math.ceil(Math.max(a.x,b.x)+r+1)), y0=Math.max(0,Math.floor(Math.min(a.y,b.y)-r-1)), y1=Math.min(h-1,Math.ceil(Math.max(a.y,b.y)+r+1));
+  if(x1<x0 || y1<y0) return;
+  for(let y=y0;y<=y1;y++) for(let x=x0;x<=x1;x++){
+    const c=Math.max(0,Math.min(1, r-distToSeg({x:x+.5,y:y+.5},a,b)+.5)); if(!c) continue;
+    const i=(y*w+x)*4;
+    if(erase) d[i+3]=Math.min(d[i+3], o[i+3]*(1-c));
+    else if(o[i+3]*c>d[i+3] || c===1){ d[i]=o[i]; d[i+1]=o[i+1]; d[i+2]=o[i+2]; d[i+3]=Math.max(d[i+3],o[i+3]*c); }
+  }
+  cut.src.getContext('2d').putImageData(cut.img,0,0,x0,y0,x1-x0+1,y1-y0+1);
+}
+/* ---- 表示 ---- */
+let cutRaf=0;
+function drawCut(){ if(!cutRaf) cutRaf=requestAnimationFrame(()=>{ cutRaf=0; drawCutNow(); }); }
+function drawCutNow(){
+  if(!cut) return;
+  const x=cutCanvas.getContext('2d'), px=cut.w/Math.max(1,cutCanvas.getBoundingClientRect().width);
+  x.clearRect(0,0,cut.w,cut.h); x.drawImage(cut.src,0,0);
+  const box=(p,label,on)=>{
+    x.save(); x.globalAlpha=on?1:.45;
+    x.lineWidth=4*px; x.strokeStyle='#fff'; x.strokeRect(p.x,p.y,p.w,p.h);
+    x.lineWidth=2*px; x.strokeStyle='#e8776a'; x.setLineDash([7*px,5*px]); x.strokeRect(p.x,p.y,p.w,p.h);
+    if(label){ x.setLineDash([]); x.fillStyle='#e8776a'; x.beginPath(); x.arc(p.x+10*px,p.y+10*px,10*px,0,7); x.fill(); x.fillStyle='#fff'; x.font=`bold ${12*px}px sans-serif`; x.textAlign='center'; x.textBaseline='middle'; x.fillText(on?label:'×',p.x+10*px,p.y+10.5*px); }
+    x.restore();
+  };
+  cutPieces.forEach((p,i)=>box(p,String(i+1),p.on));
+  if(cutDraft) box(cutDraft,'',true);
+  if(cutPtrPos && (cutTool==='erase'||cutTool==='restore')){
+    const r=+$c('cutSize').value/2*px;
+    x.beginPath(); x.arc(cutPtrPos.x,cutPtrPos.y,r,0,7); x.lineWidth=3*px; x.strokeStyle='#fff'; x.stroke(); x.lineWidth=1.5*px; x.strokeStyle='#e8776a'; x.stroke();
+  }
+}
+function setCutZoom(z, f){
+  const b=cutCanvas.getBoundingClientRect(), wr=cutWrap.getBoundingClientRect();
+  const fx=f?f.x:wr.left+wr.width/2, fy=f?f.y:wr.top+wr.height/2;
+  const ux=b.width?(fx-b.left)/b.width:.5, uy=b.height?(fy-b.top)/b.height:.5;
+  cutZoom=Math.min(8,Math.max(.15,z));
+  cutCanvas.style.width=(cutZoom*100)+'%'; cutCanvas.style.margin=cutZoom<1?'0 auto':'0';
+  const a=cutCanvas.getBoundingClientRect();
+  cutWrap.scrollLeft+=a.left+ux*a.width-fx; cutWrap.scrollTop+=a.top+uy*a.height-fy;
+  $c('cutZoomV').textContent=Math.round(cutZoom*100)+'%'; drawCut();
+}
+$c('cutZoomIn').addEventListener('click',()=>setCutZoom(cutZoom*1.4));
+$c('cutZoomOut').addEventListener('click',()=>setCutZoom(cutZoom/1.4));
+$c('cutBgBtn').addEventListener('click',()=>{ cutBg=(cutBg+1)%3; cutCanvas.className='cut-bg'+cutBg; $c('cutPieces').className='wm-img-grid cut-p'+cutBg; });
+const CUT_HINT={ wand:'消したい背景をタップしてね。消しすぎたら「広さ」を下げてね', erase:'消したい所をなぞってね', restore:'戻したい所をなぞると、元の絵が戻るよ', frame:'囲みたい所を斜めにドラッグ。枠をタップすると、使う・使わないを切り替えられるよ' };
+function setCutTool(t){
+  cutTool=t;
+  document.querySelectorAll('#cutTools [data-ct]').forEach(b=>b.classList.toggle('on', b.dataset.ct===t));
+  $c('cutTolRow').style.display=t==='wand'?'':'none';
+  $c('cutSizeRow').style.display=(t==='erase'||t==='restore')?'':'none';
+  $c('cutHint').textContent=CUT_HINT[t]+'（2本指で拡大・移動）'; cutPtrPos=null; drawCut();
+}
+document.querySelectorAll('#cutTools [data-ct]').forEach(b=>b.addEventListener('click',()=>setCutTool(b.dataset.ct)));
+$c('cutUndo').addEventListener('click', cutUndo);
+/* ---- 指の操作 ---- */
+const cutPts=new Map(); let cutPinch=null, cutAct=null, cutPtrPos=null;
+function cutPoint(e){ const r=cutCanvas.getBoundingClientRect(); return { x:(e.clientX-r.left)/r.width*cut.w, y:(e.clientY-r.top)/r.height*cut.h }; }
+cutCanvas.addEventListener('pointerdown', e=>{
+  if(!cut) return; cutCanvas.setPointerCapture?.(e.pointerId);
+  cutPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(cutPts.size===2){
+    /* 2本目の指が来たら、描きかけは取り消して拡大・移動に */
+    if(cutAct?.type==='brush') cutUndo();
+    cutAct=null; cutDraft=null; cutPtrPos=null;
+    const [a,b]=[...cutPts.values()]; cutPinch={ d:Math.hypot(a.x-b.x,a.y-b.y)||1, z:cutZoom, cx:(a.x+b.x)/2, cy:(a.y+b.y)/2 }; return;
+  }
+  if(cutPts.size>2 || cutPinch) return;
+  const p=cutPoint(e);
+  if(cutTool==='erase'||cutTool==='restore'){ cutPush(); cut.wand=null; cutAct={ type:'brush', last:p }; cutPtrPos=p; cutBrush(p,p); drawCut(); }
+  else cutAct={ type:cutTool, start:p, sx:e.clientX, sy:e.clientY, lx:e.clientX, ly:e.clientY, moved:false };
+});
+cutCanvas.addEventListener('pointermove', e=>{
+  if(!cut || !cutPts.has(e.pointerId)) return; e.preventDefault();
+  cutPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(cutPinch && cutPts.size>=2){
+    const [a,b]=[...cutPts.values()], cx=(a.x+b.x)/2, cy=(a.y+b.y)/2;
+    setCutZoom(cutPinch.z*Math.hypot(a.x-b.x,a.y-b.y)/cutPinch.d,{x:cx,y:cy});
+    cutWrap.scrollLeft-=cx-cutPinch.cx; cutWrap.scrollTop-=cy-cutPinch.cy; cutPinch.cx=cx; cutPinch.cy=cy; return;
+  }
+  if(!cutAct) return;
+  const p=cutPoint(e);
+  if(cutAct.type==='brush'){ cutBrush(cutAct.last,p); cutAct.last=p; cutPtrPos=p; drawCut(); return; }
+  if(Math.hypot(e.clientX-cutAct.sx,e.clientY-cutAct.sy)>7) cutAct.moved=true;
+  if(!cutAct.moved) return;
+  if(cutAct.type==='frame'){
+    const cl=(v,m)=>Math.max(0,Math.min(m,v)), s=cutAct.start, x0=cl(Math.min(s.x,p.x),cut.w), y0=cl(Math.min(s.y,p.y),cut.h);
+    cutDraft={ x:x0, y:y0, w:cl(Math.max(s.x,p.x),cut.w)-x0, h:cl(Math.max(s.y,p.y),cut.h)-y0 }; drawCut(); return;
+  }
+  const dx=e.clientX-cutAct.lx, dy=e.clientY-cutAct.ly, t0=cutWrap.scrollTop; cutAct.lx=e.clientX; cutAct.ly=e.clientY;
+  cutWrap.scrollLeft-=dx; cutWrap.scrollTop-=dy;
+  const rest=-dy-(cutWrap.scrollTop-t0); if(Math.abs(rest)>.5) window.scrollBy(0,rest);
+});
+function cutEnd(e){
+  if(!cutPts.has(e.pointerId)) return; cutPts.delete(e.pointerId);
+  if(cutPinch){ if(!cutPts.size) cutPinch=null; return; }
+  const act=cutAct; cutAct=null; cutPtrPos=null; if(!act || !cut) return;
+  if(act.type==='brush'){ drawCut(); scheduleCutPieces(); return; }
+  if(e.type==='pointercancel'){ cutDraft=null; drawCut(); return; }
+  if(act.type==='wand' && !act.moved){
+    const x=Math.floor(act.start.x), y=Math.floor(act.start.y); if(x>=0&&y>=0&&x<cut.w&&y<cut.h) cutTapWand(x,y);
+  } else if(act.type==='frame'){
+    if(cutDraft && cutDraft.w>8 && cutDraft.h>8) cutPieces.push({ id:uid(), ...cutDraft, label:0, on:true });
+    else if(!act.moved){ const s=act.start, hit=[...cutPieces].reverse().find(p=>inRect(p,s,0)); if(hit) hit.on=!hit.on; }
+    cutDraft=null; drawCut(); scheduleCutPieces();
+  }
+}
+cutCanvas.addEventListener('pointerup', cutEnd); cutCanvas.addEventListener('pointercancel', cutEnd);
+/* ---- 1つずつに分ける ---- */
+function cutSplit(){
+  if(!cut) return;
+  const { w,h }=cut, d=cut.img.data, cell=Math.max(1,Math.ceil(Math.max(w,h)/360)), gw=Math.ceil(w/cell), gh=Math.ceil(h/cell), n=gw*gh;
+  const occ=new Uint8Array(n);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++) if(d[(y*w+x)*4+3]>60) occ[Math.floor(y/cell)*gw+Math.floor(x/cell)]=1;
+  /* すきまの分だけ太らせて、近いパーツ（ハートや文字など）を同じ仲間にする */
+  const g=+$c('cutGap').value; let fat=occ;
+  if(g){ const t=new Uint8Array(n), f=new Uint8Array(n);
+    for(let y=0;y<gh;y++) for(let x=0;x<gw;x++) if(occ[y*gw+x]) for(let k=Math.max(0,x-g);k<=Math.min(gw-1,x+g);k++) t[y*gw+k]=1;
+    for(let y=0;y<gh;y++) for(let x=0;x<gw;x++) if(t[y*gw+x]) for(let k=Math.max(0,y-g);k<=Math.min(gh-1,y+g);k++) f[k*gw+x]=1;
+    fat=f; }
+  const lab=new Int32Array(n), boxes=[]; let id=0;
+  for(let s=0;s<n;s++){ if(!fat[s]||lab[s]) continue; id++; const st=[s]; lab[s]=id; const b={ x0:gw,y0:gh,x1:-1,y1:-1,c:0,label:id };
+    while(st.length){ const p=st.pop(), x=p%gw, y=(p-x)/gw;
+      if(occ[p]){ b.c++; b.x0=Math.min(b.x0,x); b.x1=Math.max(b.x1,x); b.y0=Math.min(b.y0,y); b.y1=Math.max(b.y1,y); }
+      for(let yy=Math.max(0,y-1);yy<=Math.min(gh-1,y+1);yy++) for(let xx=Math.max(0,x-1);xx<=Math.min(gw-1,x+1);xx++){ const q=yy*gw+xx; if(fat[q]&&!lab[q]){ lab[q]=id; st.push(q); } } }
+    if(b.c) boxes.push(b); }
+  const big=Math.max(0,...boxes.map(b=>b.c)), use=boxes.filter(b=>b.c>=Math.max(6,big*.02));
+  if(!use.length){ toast('絵が見つからなかったよ'); return; }
+  cutLabels={ lab, gw, cell };
+  /* 上の段から、左から右の順に */
+  use.sort((a,b)=>a.y0-b.y0); const rows=[];
+  use.forEach(b=>{ const r=rows.find(r=>(b.y0+b.y1)/2<r.y1 && (b.y0+b.y1)/2>r.y0); if(r) r.l.push(b); else rows.push({ y0:b.y0, y1:b.y1, l:[b] }); });
+  cutPieces=rows.flatMap(r=>r.l.sort((a,b)=>a.x0-b.x0)).map(b=>({ id:uid(), label:b.label, on:true, x:b.x0*cell, y:b.y0*cell, w:Math.min(w,(b.x1+1)*cell)-b.x0*cell, h:Math.min(h,(b.y1+1)*cell)-b.y0*cell }));
+  $c('cutGapRow').style.display=''; setCutTool('frame'); scheduleCutPieces();
+  toast(use.length===1 ? '1つにまとまってるみたい。背景が残っていないか見てみてね' : `${use.length}個に分けたよ`);
+}
+$c('cutSplit').addEventListener('click', cutSplit);
+$c('cutGap').addEventListener('change', cutSplit);
+$c('cutWhole').addEventListener('click',()=>{ cutPieces=[]; cutLabels=null; $c('cutGapRow').style.display='none'; setCutTool('wand'); scheduleCutPieces(); });
+/* 1つ分を、余白を切ってフチをつけた画像にする。何もなければnull */
+function cutPieceCanvas(p){
+  const { w }=cut, d=cut.img.data, X=Math.floor(p.x), Y=Math.floor(p.y), PW=Math.min(cut.w-X,Math.ceil(p.w)), PH=Math.min(cut.h-Y,Math.ceil(p.h));
+  if(PW<1||PH<1) return null;
+  const im=new ImageData(PW,PH), o=im.data; let x0=PW,y0=PH,x1=-1,y1=-1;
+  for(let y=0;y<PH;y++) for(let x=0;x<PW;x++){
+    const i=((y+Y)*w+x+X)*4; if(!d[i+3]) continue;
+    if(p.label && cutLabels){ const l=cutLabels.lab[Math.floor((y+Y)/cutLabels.cell)*cutLabels.gw+Math.floor((x+X)/cutLabels.cell)]; if(l && l!==p.label) continue; }
+    const j=(y*PW+x)*4; o[j]=d[i];o[j+1]=d[i+1];o[j+2]=d[i+2];o[j+3]=d[i+3];
+    if(d[i+3]>20){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+  }
+  if(x1<0) return null;
+  const a=document.createElement('canvas'); a.width=PW; a.height=PH; a.getContext('2d').putImageData(im,0,0);
+  const cw=x1-x0+1, ch=y1-y0+1, on=$c('cutEdgeOn').checked, e=on?Math.max(2,Math.min(cw,ch)*(+$c('cutEdge').value)/100):0, pad=Math.ceil(e)+(on?2:0);
+  const c=document.createElement('canvas'); c.width=cw+pad*2; c.height=ch+pad*2; const x=c.getContext('2d');
+  if(on){
+    for(const r of [e,e*.5]) for(let k=0;k<32;k++) x.drawImage(a,x0,y0,cw,ch,pad+Math.cos(k/16*Math.PI)*r,pad+Math.sin(k/16*Math.PI)*r,cw,ch);
+    x.globalCompositeOperation='source-in'; x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.globalCompositeOperation='source-over';
+  }
+  x.drawImage(a,x0,y0,cw,ch,pad,pad,cw,ch);
+  return c;
+}
+function cutTargets(){ return cutPieces.length ? cutPieces.filter(p=>p.on) : [{ x:0,y:0,w:cut.w,h:cut.h,label:0 }]; }
+let cutPieceTimer=null;
+function scheduleCutPieces(){ drawCut(); clearTimeout(cutPieceTimer); cutPieceTimer=setTimeout(renderCutPieces,220); }
+function renderCutPieces(){
+  if(!cut) return;
+  const list=cutPieces.length?cutPieces:cutTargets();
+  $c('cutPieces').innerHTML=list.map((p,i)=>{
+    const c=cutPieceCanvas(p); let src='';
+    if(c){ const k=Math.min(1,200/Math.max(c.width,c.height)), t=document.createElement('canvas'); t.width=Math.max(1,c.width*k); t.height=Math.max(1,c.height*k); const x=t.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(c,0,0,t.width,t.height); src=t.toDataURL(); }
+    return `<div class="wm-img-item ${cutPieces.length&&p.on?'on':''}" style="${p.on===false?'opacity:.45;':''}"><button type="button" class="wm-img-thumb" ${cutPieces.length?`data-cp="tog" data-id="${p.id}"`:''}>${src?`<img src="${src}" alt="">`:'<span class="small-note">何もないよ</span>'}</button>
+      <div class="wm-img-name">${cutPieces.length?`${i+1}${p.on?'':'（使わない）'} <button type="button" class="icon-btn" data-cp="del" data-id="${p.id}" style="font-size:.75rem;padding:0 4px;">✕</button>`:'全体'}</div></div>`;
+  }).join('');
+}
+$c('cutPieces').addEventListener('click', e=>{
+  const b=e.target.closest('[data-cp]'); if(!b) return; const p=cutPieces.find(x=>x.id===b.dataset.id); if(!p) return;
+  if(b.dataset.cp==='del') cutPieces=cutPieces.filter(x=>x!==p); else p.on=!p.on;
+  scheduleCutPieces();
+});
+$c('cutEdgeOn').addEventListener('change',()=>{ $c('cutEdge').style.display=$c('cutEdgeOn').checked?'':'none'; scheduleCutPieces(); });
+$c('cutEdge').addEventListener('input', scheduleCutPieces);
+/* ---- 使う ---- */
+function cutOutputs(){
+  if(!cut) return [];
+  const out=cutTargets().map(cutPieceCanvas).filter(Boolean);
+  if(!out.length) toast('使う絵が選ばれていないよ');
+  return out;
+}
+$c('cutSave').addEventListener('click', async ()=>{
+  const cs=cutOutputs(); if(!cs.length) return;
+  const files=[];
+  for(let i=0;i<cs.length;i++){ const bl=await new Promise(r=>cs[i].toBlob(r,'image/png')); if(bl) files.push(new File([bl],`cutout_${i+1}.png`,{type:'image/png'})); }
+  if(!files.length){ toast('画像を作れなかったよ'); return; }
+  const urls=files.map(f=>URL.createObjectURL(f)), can=!!navigator.canShare?.({ files });
+  const m=showModal(`<h3>できあがり！（透過PNG）</h3>
+    <p class="small-note" style="line-height:1.7;">${can?'「まとめて保存・共有」から「画像を保存」を選ぶか、':''}画像を1枚ずつ長押しして「写真に保存」を選んでね</p>
+    <div class="wm-img-grid" style="max-height:46vh;overflow:auto;grid-template-columns:repeat(auto-fill,minmax(${files.length===1?200:120}px,1fr));">${urls.map((u,i)=>`<div class="wm-img-item"><div class="cut-out"><img src="${u}" alt=""></div><div class="wm-img-name">${cs[i].width}×${cs[i].height}px <a href="${u}" download="${files[i].name}">⬇️</a></div></div>`).join('')}</div>
+    <div class="modal-actions"><button class="btn btn-outline" id="coClose">閉じる</button>${can?'<button class="btn btn-primary" id="coShare">📤 まとめて保存・共有</button>':''}</div>`);
+  document.getElementById('coClose').onclick=()=>{ m.close(); urls.forEach(u=>URL.revokeObjectURL(u)); };
+  if(can) document.getElementById('coShare').onclick=async()=>{ try{ await navigator.share({ files }); }catch(e){ if(e.name!=='AbortError') toast('共有できなかったよ。長押しで保存してね'); } };
+});
+$c('cutStamp').addEventListener('click', async ()=>{
+  const cs=cutOutputs(); if(!cs.length) return; let n=0;
+  for(const c of cs){
+    const k=Math.min(1,900/Math.max(c.width,c.height)), t=document.createElement('canvas'); t.width=Math.max(1,Math.round(c.width*k)); t.height=Math.max(1,Math.round(c.height*k));
+    const x=t.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(c,0,0,t.width,t.height);
+    if(!await addCustomStamp({ name:cs.length>1?`${cut.name} ${n+1}`:cut.name, src:t.toDataURL('image/png'), ratio:t.width/t.height })) break;
+    n++;
+  }
+  if(n===cs.length) toast(`${n}個をマイスタンプに登録したよ。編集画面の「スタンプ」で使えるよ`);
+  else if(n) toast(`${n}個だけ登録できたよ`);
+});
+let cutPending=null;
+function placeCutouts(cs){
+  const from=edState.stamps.length;
+  cs.forEach(c=>{ const k=Math.min(1,PASTE_MAX_SIDE/Math.max(c.width,c.height)); let t=c; if(k<1){ t=document.createElement('canvas'); t.width=Math.round(c.width*k); t.height=Math.round(c.height*k); t.getContext('2d').drawImage(c,0,0,t.width,t.height); } placePastedStamp(t,{ feather:0, radius:0, shadow:false, opacity:1 },false); });
+  /* 何個もある時は重ならないように並べる */
+  const add=edState.stamps.slice(from), n=add.length;
+  if(n>1){ const col=Math.ceil(Math.sqrt(n)), W=baseImg.naturalWidth, H=baseImg.naturalHeight, cw=W/col, chh=H/Math.ceil(n/col);
+    add.forEach((s,i)=>{ const k=Math.min(1,cw*.8/s.width,chh*.8/s.height); s.width*=k; s.height*=k; s.x=cw*(i%col+.5); s.y=chh*(Math.floor(i/col)+.5); }); requestRender(); scheduleProjectSave(); }
+}
+$c('cutPlace').addEventListener('click', async ()=>{
+  const cs=cutOutputs(); if(!cs.length) return; const saved=await getProject();
+  const m=showModal(`<h3>どの画像に貼る？</h3><div style="display:flex;flex-direction:column;gap:8px;">
+    ${saved?.imageDataUrl?'<button class="btn btn-primary" id="cpResume">▶️ 前回の続きに貼る</button>':''}
+    <button class="btn ${saved?.imageDataUrl?'btn-outline':'btn-primary'}" id="cpNew">🖼️ 画像を選んで貼る</button><button class="btn btn-outline" id="cpNo">やめる</button></div>`);
+  document.getElementById('cpNo').onclick=()=>m.close();
+  document.getElementById('cpNew').onclick=()=>{ m.close(); cutPending=cs; $c('cutPlaceFile').click(); };
+  if(document.getElementById('cpResume')) document.getElementById('cpResume').onclick=async()=>{ m.close(); await resumeProject(); if(edState) placeCutouts(cs); };
+});
+$c('cutPlaceFile').addEventListener('change', async e=>{
+  const f=e.target.files?.[0]; e.target.value=''; const cs=cutPending; cutPending=null; if(!f||!cs) return;
+  try{ const src=await readPhoto(f); if(!src) return; await openEditor(src,null); if(edState) placeCutouts(cs); }catch(err){ console.warn(err); toast('画像を開けなかったよ'); }
+});
+/* ---- 読み込み・貼り付け ---- */
+setupDropzone('dropzoneCut','fileCut', async f=>{ await loadCutImage(f); $c('fileCut').value=''; });
+function openPasteBox(){
+  const m=showModal(`<h3>📋 ここに貼り付け</h3><p class="small-note" style="line-height:1.7;">下の枠を長押しして「ペースト」を選んでね</p>
+    <div id="pbBox" contenteditable="true" style="min-height:110px;border:2px dashed var(--coral);border-radius:12px;padding:12px;font-size:16px;overflow:hidden;"></div>
+    <div class="modal-actions"><button class="btn btn-outline" id="pbNo">やめる</button></div>`);
+  const box=document.getElementById('pbBox'); box.focus(); document.getElementById('pbNo').onclick=()=>m.close();
+  box.addEventListener('paste', e=>{
+    e.stopPropagation(); const f=pastedImage(e); if(f){ e.preventDefault(); m.close(); loadCutImage(f); return; }
+    setTimeout(async()=>{ const im=box.querySelector('img'); if(im?.src){ try{ const b=await (await fetch(im.src)).blob(); m.close(); loadCutImage(b); return; }catch(err){} } box.innerHTML=''; toast('画像が見つからなかったよ。もう一度コピーしてみてね'); },150);
+  });
+}
+function pastedImage(e){ const d=e.clipboardData; return [...(d?.files||[])].find(f=>f.type.startsWith('image/')) || [...(d?.items||[])].find(i=>i.type.startsWith('image/'))?.getAsFile() || null; }
+$c('cutPaste').addEventListener('click', async ()=>{
+  if(!navigator.clipboard?.read){ openPasteBox(); return; }
+  try{
+    for(const it of await navigator.clipboard.read()){ const t=it.types.find(x=>x==='image/png')||it.types.find(x=>x.startsWith('image/')); if(t){ await loadCutImage(await it.getType(t)); return; } }
+    toast('コピーした画像が見つからなかったよ。写真アプリで長押し →「コピー」をしてから押してね');
+  }catch(e){ console.warn(e); openPasteBox(); }
+});
+document.addEventListener('paste', e=>{ if(!$c('panel-cut').classList.contains('active') || editorOpen() || /INPUT|TEXTAREA/.test(e.target.tagName||'')) return; const f=pastedImage(e); if(f){ e.preventDefault(); loadCutImage(f); } });
+$c('cutReset').addEventListener('click', async()=>{
+  if(!cut || !await confirmModal('最初の状態に戻す？（消した所も枠もリセットするよ）','戻す')) return;
+  cut.img.data.set(cut.orig); cut.hist=[]; cut.wand=null; cutPieces=[]; cutLabels=null; $c('cutUndo').disabled=true; $c('cutGapRow').style.display='none'; setCutTool('wand'); cutChanged();
+});
 </script>
 </body>
 </html>
