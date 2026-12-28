@@ -4870,11 +4870,12 @@ const PASTE_DEFAULTS = { feather:25, radius:15, shadow:false, opacity:1 };
 function pasteShadowPad(m){ const blur=Math.max(6,m*.06), off=Math.max(2,m*.025); return Math.ceil(blur*1.6+off); }
 /* 切り抜いた画像に、ふちぼかし・角丸・影をつけたキャンバスを作る */
 function bakePaste(src, opt){
+  const m = pasteUnit(src.width, src.height, opt); /* ふち・ぼかし・角丸・影の太さの基準 */
   if(opt.photo || opt.dOn) src = makePhoto(src, opt);
   if(!opt.feather && !opt.radius && !opt.shadow) return src;
-  const w = src.width, h = src.height, m = Math.min(w,h);
-  const r = Math.min(m/2, (opt.radius||0)/100 * m/2);
-  const f = Math.max(0, (opt.feather||0)/100 * m*.3);
+  const w = src.width, h = src.height, half = Math.min(w,h)/2;
+  const r = Math.min(half, (opt.radius||0)/100 * m/2);
+  const f = Math.min(half, Math.max(0, (opt.feather||0)/100 * m*.3));
   const body = document.createElement('canvas'); body.width=w; body.height=h;
   const bx = body.getContext('2d', { willReadFrequently:true });
   bx.drawImage(src,0,0);
@@ -4953,6 +4954,7 @@ function openPasteModal({ img, crop=true, opt, isNew=true, base=false, onDone })
   const ds = Math.min(1, 900/Math.max(W,H));
   if(cropCv){ cropCv.width = Math.max(1,Math.round(W*ds)); cropCv.height = Math.max(1,Math.round(H*ds)); }
   const readOpt = ()=>({
+    ...(o.ref?{ref:o.ref}:{}), ...(o.thick?{thick:o.thick}:{}),
     ...readPhotoForm(),
     feather:+document.getElementById('pcFeather').value,
     radius:+document.getElementById('pcRadius').value,
@@ -4988,7 +4990,8 @@ function openPasteModal({ img, crop=true, opt, isNew=true, base=false, onDone })
       const ps = Math.min(1, 420/Math.max(c.width,c.height));
       const small = document.createElement('canvas'); small.width=Math.max(1,Math.round(c.width*ps)); small.height=Math.max(1,Math.round(c.height*ps));
       small.getContext('2d').drawImage(c,0,0,small.width,small.height);
-      const baked = bakePaste(small, op);
+      const ref = op.thick&&isNew&&baseImg ? newPasteRef(c, op) : op.ref;
+      const baked = bakePaste(small, { ...op, ref: ref ? ref*small.width/c.width : 0 });
       prev.width = baked.width; prev.height = baked.height;
       const px = prev.getContext('2d'); px.clearRect(0,0,prev.width,prev.height); px.drawImage(baked,0,0);
     }, 40);
@@ -5054,8 +5057,12 @@ function openPasteModal({ img, crop=true, opt, isNew=true, base=false, onDone })
   };
 }
 
+/* 新しく貼る画像がおさまる大きさと、前の画像と同じ太さに見せるための基準 */
+function newPasteBox(){ return { w:Math.min(baseImg.naturalWidth*.6,(edHolder.clientWidth*.6)/view.scale), h:(edHolder.clientHeight*.6)/view.scale }; }
+function newPasteRef(c, o){ const b=newPasteBox(); return fitRef(c.width,c.height,o,o.thick*Math.min(baseImg.naturalWidth,baseImg.naturalHeight),q=>Math.min(b.w/q.w,b.h/q.h)); }
 /* 貼った画像をスタンプとして置く（元の切り抜きと設定も持たせて、あとから調整できるように） */
 function placePastedStamp(croppedCanvas, opt, register){
+  opt = { ...opt, v:2 }; if(opt.thick) opt.ref = newPasteRef(croppedCanvas, opt); delete opt.thick;
   const baked = bakePaste(croppedCanvas, opt);
   const src = canvasSrc(baked);
   const orig = canvasSrc(croppedCanvas);
@@ -5063,9 +5070,9 @@ function placePastedStamp(croppedCanvas, opt, register){
   const holderW = edHolder.clientWidth, holderH = edHolder.clientHeight;
   const center = screenToImg(holderW/2, holderH/2);
   const ratio = baked.width/baked.height;
-  let w = Math.min(baseImg.naturalWidth*.6, (holderW*.6)/view.scale), h = w/ratio;
-  const maxH = (holderH*.6)/view.scale;
-  if(h>maxH){ h=maxH; w=h*ratio; }
+  const box = newPasteBox();
+  let w = box.w, h = w/ratio;
+  if(h>box.h){ h=box.h; w=h*ratio; }
   const st = normalizeStamp({ id:uid(), type:'image', src, x:center.x, y:center.y, width:w, height:h, angle:0, opacity:opt.opacity, paste:{ orig, ...opt } });
   edState.stamps.push(st);
   setTool('move');
@@ -5083,10 +5090,10 @@ function placePastedStamp(croppedCanvas, opt, register){
 document.getElementById('pasteImageBtn').addEventListener('click', ()=>document.getElementById('pasteImageInput').click());
 document.getElementById('pasteImageInput').addEventListener('change', async e=>{
   const files = [...(e.target.files||[])], file = files[0]; e.target.value=''; if(!file) return;
-  if(files.length>1){ placePhotos(await filesToCanvases(files), lastPhotoStyle()); return; }
+  if(files.length>1){ placePhotos(await filesToCanvases(files), await lastPhotoStyle()); return; }
   try{
     const { img, url } = await loadImageFromFile(file);
-    openPasteModal({ img, crop:true, isNew:true, opt: edMode==='deco' ? { feather:0, radius:0, ...lastPhotoStyle() } : undefined, onDone:(c,op,reg)=>{ placePastedStamp(c,op,reg); URL.revokeObjectURL(url); } });
+    openPasteModal({ img, crop:true, isNew:true, opt: edMode==='deco' ? { feather:0, radius:0, ...await lastPhotoStyle() } : undefined, onDone:(c,op,reg)=>{ placePastedStamp(c,op,reg); URL.revokeObjectURL(url); } });
   }catch(err){ toast('画像を読み込めなかったよ'); }
 });
 /* 選択バーの「ふち・影」からの調整 */
@@ -5104,7 +5111,7 @@ async function openPasteAdjust(id){
     st.src = canvasSrc(baked);
     st.width = baked.width * k;
     st.height = baked.height * k;
-    st.paste = { ...(st.paste.full?{full:st.paste.full}:{}), orig: st.paste.orig, ...op };
+    st.paste = { ...(st.paste.full?{full:st.paste.full}:{}), orig: st.paste.orig, ...op, v:2 };
     st.opacity = op.opacity;
     requestRender(); scheduleProjectSave(); updateSelBar();
     toast('調整したよ');
@@ -5608,15 +5615,34 @@ const optHtml=(list,v)=>list.map(([k,l])=>`<option value="${k}" ${k===v?'selecte
 const styleList=()=>Object.entries(DATE_STYLES).map(([k,s])=>[k,s.label]);
 
 /* ---- 写真風のふち＋日付（貼る画像1枚ごと） ---- */
-const PHOTO_DEFAULTS={ photo:'', photoColor:'#ffffff', photoSize:50, dOn:false, dVal:'', dFmt:'dot', dStyle:'film', dPos:'photo-r', dSize:35, dColor:'#ff9a3d' };
-function photoPad(w,h,o){ if(!o.photo) return { b:0, bt:0 }; const m=Math.min(w,h), k=(o.photoSize??50)/50, b=Math.max(1,Math.round(m*.055*k)); return { b, bt:o.photo==='polaroid' ? Math.round(m*.13*k+m*.07) : b }; }
-/* ふち・影まで入れた、できあがりの大きさ */
-function pasteOuter(w,h,o){ const p=photoPad(w,h,o); w+=p.b*2; h+=p.b+p.bt; const s=o.shadow?pasteShadowPad(Math.min(w,h))*2:0; return { w:w+s, h:h+s }; }
+const PHOTO_DEFAULTS={ photo:'', photoColor:'#ffffff', photoAuto:false, photoSize:50, dOn:false, dVal:'', dFmt:'dot', dStyle:'film', dPos:'photo-r', dSize:35, dColor:'#ff9a3d' };
+/* ref＝太さの基準（元の画像のpx）。なければ短い辺を基準にする */
+function pasteUnit(w,h,o){ return o.ref>0 ? o.ref : Math.min(w,h); }
+function photoPad(w,h,o,old){
+  if(!o.photo) return { b:0, bt:0 };
+  const m=old?Math.min(w,h):pasteUnit(w,h,o), k=(o.photoSize??50)/50; let b=Math.max(1,Math.round(m*.055*k)), bt=o.photo==='polaroid' ? Math.round(m*.13*k+m*.07) : b;
+  /* ぼかしが中の文字にかからないように、必要なぶんだけふちを広げる */
+  if(!old && o.feather){ const f=o.feather/100*m*.3, r=(o.radius||0)/100*m/2, need=Math.ceil(Math.max(f, r-(r-f)/Math.SQRT2)*1.04)+1; b=Math.max(b,need); bt=Math.max(bt,need); }
+  return { b, bt };
+}
+/* ふち・影まで入れた、できあがりの大きさ。v がない古い画像は、前の計算で合わせる */
+function pasteOuter(w,h,o){ const old=!(o.v>=2), p=photoPad(w,h,o,old), W=w+p.b*2, H=h+p.b+p.bt, s=o.shadow?pasteShadowPad(old?Math.min(W,H):pasteUnit(w,h,o))*2:0; return { w:W+s, h:H+s }; }
+/* 画面で見た太さが thick になる ref を探す（ふちの太さで全体の大きさも変わるので、少しずつ近づける） */
+function fitRef(w,h,o,thick,scaleOf){ let ref=pasteUnit(w,h,{}); for(let i=0;i<14;i++){ const k=scaleOf(pasteOuter(w,h,{ ...o, ref, v:2 })); ref=(ref+Math.min(Math.max(w,h)*2,thick/k))/2; } return ref; }
+/* 画像のふちで、いちばん多い色 */
+function edgeColor(c){
+  const k=Math.min(1,300/Math.max(c.width,c.height)), t=makeCanvas(c.width*k,c.height*k), x=t.getContext('2d'); x.imageSmoothingEnabled=false; x.drawImage(c,0,0,t.width,t.height);
+  const W=t.width,H=t.height,d=x.getImageData(0,0,W,H).data, bins=new Map(); let best=null;
+  const add=(X,Y)=>{ const i=(Y*W+X)*4; if(d[i+3]<200) return; const q=(d[i]>>4)<<8|(d[i+1]>>4)<<4|d[i+2]>>4, b=bins.get(q)||{n:0,r:0,g:0,b:0}; b.n++; b.r+=d[i]; b.g+=d[i+1]; b.b+=d[i+2]; bins.set(q,b); if(!best||b.n>best.n) best=b; };
+  const e=Math.max(1,Math.round(Math.min(W,H)*.02)); for(let n=0;n<e;n++){ for(let X=0;X<W;X++){ add(X,n); add(X,H-1-n); } for(let Y=0;Y<H;Y++){ add(n,Y); add(W-1-n,Y); } }
+  return best ? '#'+[best.r,best.g,best.b].map(v=>Math.round(v/best.n).toString(16).padStart(2,'0')).join('') : '#ffffff';
+}
 function makePhoto(src,o){
-  const w=src.width, h=src.height, p=photoPad(w,h,o), c=makeCanvas(w+p.b*2,h+p.b+p.bt), x=c.getContext('2d'), m=Math.min(w,h);
-  if(o.photo){ x.fillStyle=o.photoColor||'#fff'; x.fillRect(0,0,c.width,c.height); }
+  const w=src.width, h=src.height, p=photoPad(w,h,o), c=makeCanvas(w+p.b*2,h+p.b+p.bt), x=c.getContext('2d'), m=pasteUnit(w,h,o);
+  if(o.photo){ x.fillStyle=o.photoAuto?edgeColor(src):o.photoColor||'#fff'; x.fillRect(0,0,c.width,c.height); }
   x.drawImage(src,p.b,p.b);
-  if(o.photo){ x.strokeStyle='rgba(60,45,35,.14)'; x.lineWidth=Math.max(1,m*.003); x.strokeRect(p.b,p.b,w,h); }
+  /* 境目の線は、くっきりした写真風の時だけ */
+  if(o.photo && !o.feather && !o.photoAuto){ x.strokeStyle='rgba(60,45,35,.14)'; x.lineWidth=Math.max(1,m*.003); x.strokeRect(p.b,p.b,w,h); }
   const t=o.dOn ? dateText(o.dVal||todayStr(),o.dFmt) : '';
   if(t){
     const st=DATE_STYLES[o.dStyle]||DATE_STYLES.film, inFrame=o.photo==='polaroid' && /^frame/.test(o.dPos);
@@ -5639,6 +5665,7 @@ function photoFormHtml(o){
     <label style="margin:0 0 4px;">📸 写真風のふち</label>
     <div class="seg" id="ppKind">${[['','なし'],['even','白ふち'],['polaroid','チェキ風']].map(([k,l])=>`<button type="button" class="mini-btn ${o.photo===k?'on':''}" data-pp="${k}">${l}</button>`).join('')}</div>
     <div class="cut-row" id="ppRow"><label>色</label><input type="color" id="ppColor" value="${o.photoColor}"><label>太さ</label><input type="range" id="ppSize" min="20" max="100" value="${o.photoSize}"></div>
+    <div id="ppRow2"><button type="button" class="mini-btn ${o.photoAuto?'on':''}" id="ppAuto" style="margin-top:8px;">🎨 画像の色に合わせる</button><p class="small-note" style="margin:4px 0 0;line-height:1.6;">ふちぼかしは、ふちの中だけにかかるよ。強くすると、ふちが自動で広がるからね</p></div>
     <label style="display:flex;align-items:center;gap:8px;margin:10px 0 0;cursor:pointer;"><input type="checkbox" id="pdOn" ${o.dOn?'checked':''} style="width:auto;margin:0;"> 📅 日付を入れる</label>
     <div id="pdBox">
       <div class="col-f" style="margin-top:6px;"><div><label>日付</label><input type="date" class="date-in" id="pdVal" value="${o.dVal||todayStr()}"></div><div><label>書き方</label><select id="pdFmt">${optHtml(DATE_FMTS,o.dFmt)}</select></div></div>
@@ -5648,16 +5675,17 @@ function photoFormHtml(o){
   </div>`;
 }
 function readPhotoForm(){
-  return { photo:document.querySelector('#ppKind .on')?.dataset.pp||'', photoColor:$c('ppColor').value, photoSize:+$c('ppSize').value, dOn:$c('pdOn').checked, dVal:$c('pdVal').value||todayStr(), dFmt:$c('pdFmt').value, dStyle:$c('pdStyle').value, dPos:$c('pdPos').value, dSize:+$c('pdSize').value, dColor:$c('pdColor').value };
+  return { photo:document.querySelector('#ppKind .on')?.dataset.pp||'', photoColor:$c('ppColor').value, photoAuto:$c('ppAuto').classList.contains('on'), photoSize:+$c('ppSize').value, dOn:$c('pdOn').checked, dVal:$c('pdVal').value||todayStr(), dFmt:$c('pdFmt').value, dStyle:$c('pdStyle').value, dPos:$c('pdPos').value, dSize:+$c('pdSize').value, dColor:$c('pdColor').value };
 }
 function bindPhotoForm(redraw){
   const ui=()=>{
-    const o=readPhotoForm(); $c('ppRow').style.display=o.photo?'':'none'; $c('pdBox').style.display=o.dOn?'':'none';
+    const o=readPhotoForm(); $c('ppRow').style.display=$c('ppRow2').style.display=o.photo?'':'none'; $c('ppColor').style.opacity=o.photoAuto?.35:''; $c('pdBox').style.display=o.dOn?'':'none';
     /* 「ふち」に入れられるのはチェキ風だけ */
     [...$c('pdPos').options].forEach(q=>{ q.hidden=q.disabled=/^frame/.test(q.value) && o.photo!=='polaroid'; });
     if($c('pdPos').selectedOptions[0]?.disabled) $c('pdPos').value='photo-r';
   };
   const go=()=>{ ui(); redraw(); photoFont(readPhotoForm()).then(()=>{ if($c('pdOn')) redraw(); }); };
+  $c('ppAuto').onclick=()=>{ $c('ppAuto').classList.toggle('on'); go(); }; $c('ppColor').addEventListener('input',()=>$c('ppAuto').classList.remove('on'));
   $c('ppKind').addEventListener('click',e=>{ const b=e.target.closest('[data-pp]'); if(!b) return; const was=readPhotoForm().photo;
     document.querySelectorAll('#ppKind [data-pp]').forEach(q=>q.classList.toggle('on',q===b));
     if(!was && b.dataset.pp){ $c('pcFeather').value=0; $c('pcRadius').value=0; } go(); });
@@ -5804,11 +5832,15 @@ async function placePhotos(cs, opt){
   const o={ ...PASTE_DEFAULTS, ...PHOTO_DEFAULTS, feather:0, radius:0, dVal:todayStr(), ...opt }; await photoFont(o); if(!edState) return;
   const W=baseImg.naturalWidth, H=baseImg.naturalHeight, n=cs.length, fresh=!edState.stamps.length && !!edState.paper;
   const cols=n===1?1:Math.max(1,Math.min(n,Math.round(Math.sqrt(n*W/H)))), rows=Math.ceil(n/cols), M=.05, cw=W*(1-M*2)/cols, ch=H*(1-M*2)/rows, tilt=o.photo?[-4,3,-2.5,4,-3,2,3.5,-3.5,2.5]:[];
+  const f=o.photo&&n>1?1.06:.94, bw=fresh?cw*f:W*.42, bh=fresh?ch*f:H*.42, scaleOf=q=>Math.min(bw/q.w,bh/q.h);
+  /* まとめて貼る時は、画像の形が違っても同じ太さに見えるようにそろえる */
+  let thick=(o.thick||0)*Math.min(W,H); delete o.thick; o.v=2;
+  if(!thick && n>1){ const u=cs.map(c=>Math.min(c.width,c.height)*scaleOf(pasteOuter(c.width,c.height,o))).sort((a,b)=>a-b); thick=u[n>>1]; }
   checkpoint(); let last=null;
   cs.forEach((c,i)=>{
-    const baked=bakePaste(c,o), orig=canvasSrc(c), plain=!o.photo&&!o.dOn&&!o.shadow&&!o.radius&&!o.feather, r=Math.floor(i/cols), inRow=r===rows-1?n-r*cols:cols;
-    const f=o.photo&&n>1?1.06:.94, bw=fresh?cw*f:W*.42, bh=fresh?ch*f:H*.42, k=Math.min(bw/baked.width,bh/baked.height);
-    const s=normalizeStamp({ id:uid(), type:'image', src:plain?orig:canvasSrc(baked), width:baked.width*k, height:baked.height*k, angle:((n>1&&tilt[i%9])||0), opacity:o.opacity??1, paste:{ ...o, orig },
+    const po={ ...o, ...(thick?{ ref:fitRef(c.width,c.height,o,thick,scaleOf) }:{}) }, baked=bakePaste(c,po), orig=canvasSrc(c), plain=!o.photo&&!o.dOn&&!o.shadow&&!o.radius&&!o.feather, r=Math.floor(i/cols), inRow=r===rows-1?n-r*cols:cols;
+    const k=Math.min(bw/baked.width,bh/baked.height);
+    const s=normalizeStamp({ id:uid(), type:'image', src:plain?orig:canvasSrc(baked), width:baked.width*k, height:baked.height*k, angle:((n>1&&tilt[i%9])||0), opacity:o.opacity??1, paste:{ ...po, orig },
       x:fresh ? W/2+cw*(i%cols-(inRow-1)/2) : W/2+W*.05*(i-(n-1)/2), y:fresh ? H*M+ch*(r+.5) : H/2+H*.05*(i-(n-1)/2) });
     edState.stamps.push(s); last=s;
   });
@@ -5944,10 +5976,10 @@ $c('decoTray').onclick=()=>{
   const pick=new Set(), m=showModal(`<h3>📥 置き場から貼る</h3><p class="small-note">貼りたい画像をタップしてね</p><div class="wm-img-grid" id="tpGrid">${trayList.map(t=>`<div class="wm-img-item"><button type="button" class="wm-img-thumb" data-id="${t.id}"><img src="${t.thumb}" alt=""></button><div class="wm-img-name">${escapeHtml(t.name)}</div></div>`).join('')}</div><div class="modal-actions"><button class="btn btn-outline" id="tpNo">キャンセル</button><button class="btn btn-primary" id="tpOk">貼る</button></div>`);
   $c('tpGrid').onclick=e=>{ const b=e.target.closest('[data-id]'); if(!b) return; const i=b.dataset.id; pick.has(i)?pick.delete(i):pick.add(i); b.parentElement.classList.toggle('on',pick.has(i)); };
   $c('tpNo').onclick=()=>m.close();
-  $c('tpOk').onclick=async()=>{ if(!pick.size){ toast('画像を選んでね'); return; } if(pick.size>COL_MAX){ toast(`1回に${COL_MAX}枚までだよ`); return; } m.close(); placePhotos(await trayCanvases([...pick]),lastPhotoStyle()); };
+  $c('tpOk').onclick=async()=>{ if(!pick.size){ toast('画像を選んでね'); return; } if(pick.size>COL_MAX){ toast(`1回に${COL_MAX}枚までだよ`); return; } m.close(); placePhotos(await trayCanvases([...pick]),await lastPhotoStyle()); };
 };
 /* あとから足す画像も、今ある写真と同じふちにする */
-function lastPhotoStyle(){ const s=[...edState.stamps].reverse().find(isPhotoStamp); return s ? { ...lookOf(s), dVal:s.paste.dVal||todayStr() } : {}; }
+async function lastPhotoStyle(){ const s=[...edState.stamps].reverse().find(isPhotoStamp); return s ? { ...await lookOf(s), dVal:s.paste.dVal||todayStr() } : {}; }
 
 /* ---- できあがりから、保存しないで次へ ---- */
 function saveNow(){ clearTimeout(projectSaveTimer); return baseDataUrl&&edState ? putProject({ imageDataUrl:baseDataUrl, state:cloneState(edState), savedAt:Date.now() }) : Promise.resolve(); }
@@ -6074,7 +6106,7 @@ async function openStampTrim(id){
       checkpoint();
       t.x+=dx*Math.cos(a)-dy*Math.sin(a); t.y+=dx*Math.sin(a)+dy*Math.cos(a);
       t.width=b.width*kx*s; t.height=b.height*ky*s;
-      if(pasted) t.paste={ ...t.paste, full, orig:isFull?full:canvasSrc(c) }; else t.full=full;
+      if(pasted) t.paste={ ...t.paste, v:2, full, orig:isFull?full:canvasSrc(c) }; else t.full=full;
       t.src=pasted||!isFull?canvasSrc(b):full;
       if(isFull) delete t.crop; else t.crop={ r, fade };
       updateSelBar(); requestRender(); scheduleProjectSave(); toast(isFull?'全体に戻したよ':'切り取ったよ');
@@ -6102,18 +6134,23 @@ function openPaperModal(start){
 $c('decoBgBtn').onclick=()=>openPaperModal(false);
 
 /* ==================== ⭐ お気に入り加工・🪄 見た目をそろえる ==================== */
-const LOOK_MAX=30, LOOK_BASE=['feather','radius','shadow','opacity','photo','photoColor','photoSize'], LOOK_DATE=['dOn','dFmt','dStyle','dPos','dSize','dColor'];
+const LOOK_MAX=30, LOOK_BASE=['feather','radius','shadow','opacity','photo','photoColor','photoAuto','photoSize'], LOOK_DATE=['dOn','dFmt','dStyle','dPos','dSize','dColor'];
 function looks(){ return Array.isArray(appData.looks)?appData.looks:(appData.looks=[]); }
 const pickKeys=(o,ks)=>Object.fromEntries(ks.filter(k=>o[k]!==undefined).map(k=>[k,o[k]]));
 /* 日付そのもの（dVal）は入れない */
-function lookOf(st){ return pickKeys({ ...PASTE_DEFAULTS, ...PHOTO_DEFAULTS, feather:0, radius:0, ...(st.paste||{}), opacity:itemOpacity(st) }, [...LOOK_BASE,...LOOK_DATE]); }
+/* 今の太さの基準が、画面（台紙）で何pxに見えているか */
+async function stampThick(st){ const im=await loadImage(st.paste?.orig||st.src), w=im.naturalWidth, h=im.naturalHeight, o=st.paste||{ v:2 }, old=!(o.v>=2), q=pasteOuter(w,h,o), p=old&&photoPad(w,h,o,true); return { k:st.width/q.w, thick:(old?Math.min(w+p.b*2,h+p.b+p.bt):pasteUnit(w,h,o))*st.width/q.w }; }
+/* thick＝台紙の短い辺に対する太さの割合。画像の大きさが違っても同じ太さにするため */
+async function lookOf(st){ return { ...pickKeys({ ...PASTE_DEFAULTS, ...PHOTO_DEFAULTS, feather:0, radius:0, ...(st.paste||{}), opacity:itemOpacity(st) }, [...LOOK_BASE,...LOOK_DATE]), thick:(await stampThick(st)).thick/Math.min(baseImg.naturalWidth,baseImg.naturalHeight) }; }
 const isPhotoStamp=st=>st.type==='image' && !!st.paste?.orig && /^data:image\/jpe?g/.test(st.paste.full||st.paste.orig);
 /* 見た目を変えた後の姿を作る（まだ書き込まない） */
 async function buildLook(st, look, o={}){
-  const old={ ...PHOTO_DEFAULTS, feather:0, radius:0, shadow:false, ...(st.paste||{ orig:st.src, ...(st.full?{full:st.full}:{}) }) }, n={ ...old, ...pickKeys(look,LOOK_BASE) };
+  const old={ ...PHOTO_DEFAULTS, feather:0, radius:0, shadow:false, ...(st.paste||{ v:2, orig:st.src, ...(st.full?{full:st.full}:{}) }) }, n={ ...old, ...pickKeys(look,LOOK_BASE) };
   if(o.date!==false){ Object.assign(n,pickKeys(look,LOOK_DATE)); if(n.dOn) n.dVal=o.dVal||(old.dOn&&old.dVal)||todayStr(); }
   const img=await loadImage(old.orig), c=canvasFromImage(img,0,0,img.naturalWidth,img.naturalHeight); await photoFont(n);
-  const b=bakePaste(c,n), k=o.width ? o.width/b.width : st.width/pasteOuter(c.width,c.height,old).w;
+  const k0=st.width/pasteOuter(c.width,c.height,old).w; n.v=2; delete n.ref;
+  if(look.thick) n.ref=fitRef(c.width,c.height,n,look.thick*Math.min(baseImg.naturalWidth,baseImg.naturalHeight),q=>o.width ? o.width/q.w : k0);
+  const b=bakePaste(c,n), k=o.width ? o.width/b.width : k0;
   return { id:st.id, set:{ src:b===c&&c.width===img.naturalWidth?old.orig:canvasSrc(b), width:b.width*k, height:b.height*k, opacity:n.opacity??1, paste:n } };
 }
 /* まとめて書き込む。「↶」1回で全部戻せる */
@@ -6128,7 +6165,7 @@ async function applyLooks(ids, look, o){
 /* 選んでいる画像に加工をつけた、小さな見本 */
 async function lookPreview(st, list){
   const img=await loadImage(st.paste?.orig||st.src), k=Math.min(1,220/Math.max(img.naturalWidth,img.naturalHeight)), c=makeCanvas(img.naturalWidth*k,img.naturalHeight*k); c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-  const out=new Map(); for(const l of list){ const o={ ...PHOTO_DEFAULTS, ...l.look, dVal:(st.paste?.dOn&&st.paste.dVal)||todayStr() }; await photoFont(o); out.set(l.id,bakePaste(c,o).toDataURL('image/png')); } return out;
+  const sk=(await stampThick(st)).k, out=new Map(); for(const l of list){ const o={ ...PHOTO_DEFAULTS, ...l.look, ref:l.look.thick ? l.look.thick*Math.min(baseImg.naturalWidth,baseImg.naturalHeight)/sk*k : 0, dVal:(st.paste?.dOn&&st.paste.dVal)||todayStr() }; await photoFont(o); out.set(l.id,bakePaste(c,o).toDataURL('image/png')); } return out;
 }
 function openLookModal(id){
   const st=edState?.stamps.find(s=>s.id===id); if(st?.type!=='image') return;
@@ -6150,15 +6187,15 @@ function openLookModal(id){
   $c('lkGrid').onclick=async e=>{ const b=e.target.closest('[data-lk]'), l=b&&looks().find(x=>x.id===b.dataset.id); if(!l) return;
     if(b.dataset.lk==='edit'){ edit=edit===l.id?'':l.id; del=false; draw(); return; }
     m.close(); if(await applyLooks([id],l.look)) toast(`「${l.name}」にしたよ`); };
-  $c('lkEdit').onclick=e=>{ const t=e.target.closest('[data-le]')?.dataset.le, a=looks(), i=a.findIndex(l=>l.id===edit); if(!t||i<0) return;
+  $c('lkEdit').onclick=async e=>{ const t=e.target.closest('[data-le]')?.dataset.le, a=looks(), i=a.findIndex(l=>l.id===edit); if(!t||i<0) return;
     if(t==='name'){ const v=$c('lkRe').value.trim(); if(!v){ toast('名前を入力してね'); return; } a[i].name=v; edit=''; change(); toast('名前を変えたよ'); }
-    else if(t==='over'){ a[i].look=lookOf(st); change(); toast('今の見た目で上書きしたよ'); refresh(); return; }
+    else if(t==='over'){ a[i].look=await lookOf(st); change(); toast('今の見た目で上書きしたよ'); refresh(); return; }
     else if(t==='up'||t==='down'){ const j=i+(t==='up'?-1:1); if(a[j]){ [a[i],a[j]]=[a[j],a[i]]; change(); } }
     else if(t==='del') del=true; else if(t==='no') del=false;
     else if(t==='yes'){ a.splice(i,1); edit=''; del=false; change(); toast('削除したよ'); }
     draw(); };
-  $c('lkAdd').onclick=()=>{ const v=$c('lkName').value.trim(); if(!v){ toast('名前を入力してね'); return; } if(looks().length>=LOOK_MAX){ toast(`お気に入りは${LOOK_MAX}個までだよ`); return; }
-    looks().push({ id:uid(), name:v, look:lookOf(st) }); if(!saveData()){ looks().pop(); return; } fillDeco(); $c('lkName').value=''; toast('登録したよ'); refresh(); };
+  $c('lkAdd').onclick=async()=>{ const v=$c('lkName').value.trim(); if(!v){ toast('名前を入力してね'); return; } if(looks().length>=LOOK_MAX){ toast(`お気に入りは${LOOK_MAX}個までだよ`); return; }
+    looks().push({ id:uid(), name:v, look:await lookOf(st) }); if(!saveData()){ looks().pop(); return; } fillDeco(); $c('lkName').value=''; toast('登録したよ'); refresh(); };
   draw(); refresh();
 }
 function openAlignModal(id){
@@ -6181,8 +6218,10 @@ function openAlignModal(id){
   $c('alNo').onclick=()=>m.close();
   $c('alOk').onclick=async()=>{
     if(!on.size) return; const l=from&&looks().find(x=>x.id===from), date=$c('alDate').checked, same=$c('alWidth').checked; m.close();
-    let width=0; if(same) width=l ? (await buildLook(st,l.look,{date})).set.width : st.width;
-    const n=await applyLooks(l?[id,...on]:[...on], l?l.look:lookOf(st), { date, width, dVal:!l&&st.paste?.dOn?st.paste.dVal:'' }); if(n) toast('見た目をそろえたよ。戻したい時は「↶」を押してね');
+    /* お手本も作り直して、ふち・ぼかし・角丸・影を全部同じ太さにする */
+    const look=l?{ thick:(await stampThick(st)).thick/Math.min(baseImg.naturalWidth,baseImg.naturalHeight), ...l.look }:await lookOf(st);
+    const width=same ? (await buildLook(st,look,{ date })).set.width : 0;
+    const n=await applyLooks([id,...on], look, { date, width, dVal:!l&&st.paste?.dOn?st.paste.dVal:'' }); if(n) toast('見た目をそろえたよ。戻したい時は「↶」を押してね');
   };
   draw();
 }
