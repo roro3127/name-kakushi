@@ -642,6 +642,7 @@
     <div class="ed-subbar" id="sub-deco">
       <button class="chip" id="decoPaste" type="button" style="background:#e8776a;border-color:#e8776a;color:#fff;">📎 画像を貼る</button>
       <button class="chip" id="decoTray" type="button">📥 置き場から</button>
+      <button class="chip" id="decoBgBtn" type="button">🎨 背景の色</button>
       <button class="chip" id="decoFrameBtn" type="button">🎀 台紙・フレーム</button>
       <button class="chip" data-date type="button">📅 日付</button>
       <input type="file" id="frameFile" accept="image/png,image/webp" style="display:none;">
@@ -2325,10 +2326,11 @@ function updateSelBar(){
       ${switchBtnHtml()}
       ${edState.stamps.length>1?'<button class="chip" id="selFront">⬆️ 前へ</button><button class="chip" id="selBack">⬇️ 後ろへ</button>':''}
       <button class="chip" id="selDuplicate">⧉ 複製</button>
-      ${target?.type==='image'?(target?.paste?'<button class="chip" id="selPasteAdjust">📸 ふち・影・日付</button>':''):'<button class="chip" id="selEditStamp">✏️ 文字/色</button>'}
+      ${target?.type==='image'?(target?.paste?'<button class="chip" id="selPasteAdjust">📸 ふち・影・日付</button>':'')+'<button class="chip" id="selTrim">✂️ 切り取る</button>':'<button class="chip" id="selEditStamp">✏️ 文字/色</button>'}
       <button class="chip" id="selDelete" style="background:#a5504a;border-color:#a5504a;">🗑️ 削除</button>
     `;
     if(document.getElementById('selEditStamp')) document.getElementById('selEditStamp').onclick = ()=> openStampEditModal(selected.id);
+    if(document.getElementById('selTrim')) document.getElementById('selTrim').onclick = ()=> openStampTrim(selected.id);
     if(document.getElementById('selPasteAdjust')) document.getElementById('selPasteAdjust').onclick = ()=> openPasteAdjust(selected.id);
     if(document.getElementById('selFront')){ document.getElementById('selFront').onclick=()=>moveLayer(1); document.getElementById('selBack').onclick=()=>moveLayer(-1); }
     document.getElementById('selRotL').onclick=()=>rotateSelected(-15);
@@ -5100,7 +5102,7 @@ async function openPasteAdjust(id){
     st.src = canvasSrc(baked);
     st.width = baked.width * k;
     st.height = baked.height * k;
-    st.paste = { orig: st.paste.orig, ...op };
+    st.paste = { ...(st.paste.full?{full:st.paste.full}:{}), orig: st.paste.orig, ...op };
     st.opacity = op.opacity;
     requestRender(); scheduleProjectSave(); updateSelBar();
     if(all) applyPhotoToAll(id, op).then(()=>toast('全部の画像にそろえたよ')); else toast('調整したよ');
@@ -5528,7 +5530,7 @@ $c('cutStamp').addEventListener('click', async ()=>{
   if(n===cs.length) toast(`${n}個をマイスタンプに登録したよ。編集画面の「スタンプ」で使えるよ`);
   else if(n) toast(`${n}個だけ登録できたよ`);
 });
-$c('cutTray').addEventListener('click', async ()=>{ const cs=cutOutputs(); let last=null; for(const [i,c] of cs.entries()){ if(last && !await addToTray(last, cut.name+' '+i)) return; last=c; } if(last) goCollage(last, cs.length>1?cut.name+' '+cs.length:cut.name); });
+$c('cutTray').addEventListener('click', async ()=>{ const cs=cutOutputs(); let n=0; for(const c of cs){ if(!await addToTray(c, cs.length>1?`${cut.name} ${n+1}`:cut.name)) break; n++; } if(n) afterTray(n); });
 let cutPending=null;
 function placeCutouts(cs){
   const from=edState.stamps.length;
@@ -5744,6 +5746,7 @@ function effectBase(){
   const c=makeCanvas(baseImg.naturalWidth,baseImg.naturalHeight); paintLayers(c.getContext('2d'),null,true,true); return c;
 }
 function updateInkButtons(){
+  $c('decoBgBtn').style.display=edState?.paper?'':'none';
   document.querySelectorAll('[data-ink]').forEach(b=>{ b.style.display=edMode==='deco'?'':'none'; const on=!!edState?.inkTop; b.classList.toggle('on',on); b.textContent=on?'⬆️ 貼った画像の上に描く':'⬇️ 貼った画像の下に描く'; });
 }
 document.querySelectorAll('[data-ink]').forEach(b=>b.onclick=()=>{ if(!edState) return; checkpoint(); edState.inkTop=!edState.inkTop; updateInkButtons(); rebuildOverlay(); requestRender(); scheduleProjectSave(); toast(edState.inkTop?'描いた線やモザイクが、貼った画像の上に出るよ':'描いた線やモザイクが、貼った画像の下に入るよ'); });
@@ -5924,7 +5927,7 @@ async function addToTray(canvas,name){
 function renderTray(){
   const q=$c('traySearch').value.trim().toLowerCase(), list=trayList.filter(t=>!q||t.name.toLowerCase().includes(q)), on=trayList.filter(t=>!trayOff.has(t.id)).length;
   $c('trayBox').style.display=trayList.length?'':'none'; $c('trayEmpty').style.display=trayList.length?'none':''; $c('traySearch').style.display=trayList.length>6||q?'':'none';
-  $c('trayGrid').innerHTML=list.map(t=>`<div class="wm-img-item ${trayOff.has(t.id)?'':'on'}"><button type="button" class="wm-img-thumb" data-tr="sel" data-id="${t.id}"><img src="${t.thumb}" alt=""></button><div class="wm-img-name">${trayOff.has(t.id)?'':'✅ '}${escapeHtml(t.name)}</div><div class="wm-img-acts"><button type="button" class="icon-btn" data-tr="edit" data-id="${t.id}">✏️</button><button type="button" class="icon-btn" data-tr="del" data-id="${t.id}">🗑️</button></div></div>`).join('')||'<p class="small-note">検索に合う画像がないよ</p>';
+  $c('trayGrid').innerHTML=list.map(t=>`<div class="wm-img-item ${trayOff.has(t.id)?'':'on'}"><button type="button" class="wm-img-thumb" data-tr="sel" data-id="${t.id}"><img src="${t.thumb}" alt=""></button><div class="wm-img-name">${trayOff.has(t.id)?'':'✅ '}${escapeHtml(t.name)}</div><div class="wm-img-acts"><button type="button" class="icon-btn" data-tr="trim" data-id="${t.id}">✂️</button><button type="button" class="icon-btn" data-tr="edit" data-id="${t.id}">✏️</button><button type="button" class="icon-btn" data-tr="del" data-id="${t.id}">🗑️</button></div></div>`).join('')||'<p class="small-note">検索に合う画像がないよ</p>';
   $c('trayGo').textContent=on?`🎀 選んだ${on}枚でコラージュ`:'画像をタップして選んでね'; $c('trayGo').disabled=!on; $c('trayAll').textContent=on===trayList.length?'全部外す':'全部選ぶ';
 }
 async function trayCanvases(ids){ const out=[]; for(const id of ids){ const r=await trayTx('readonly',(m,f)=>f.get(id)).catch(()=>null); const img=r?.src&&await loadImage(r.src).catch(()=>null); if(img) out.push(canvasFromImage(img,0,0,img.naturalWidth,img.naturalHeight)); } return out; }
@@ -5933,6 +5936,10 @@ $c('trayAll').onclick=()=>{ const all=!trayList.some(t=>trayOff.has(t.id)); tray
 $c('trayGrid').addEventListener('click',async e=>{
   const b=e.target.closest('[data-tr]'), t=b&&trayList.find(q=>q.id===b.dataset.id); if(!t) return;
   if(b.dataset.tr==='sel'){ trayOff.has(t.id)?trayOff.delete(t.id):trayOff.add(t.id); renderTray(); }
+  else if(b.dataset.tr==='trim'){
+    const [c]=await trayCanvases([t.id]); if(!c){ toast('画像を読み込めなかったよ'); return; }
+    trimToTray(c,t.name,n=>{ trayOff.add(t.id); renderTray(); toast(`${n}枚に切り取ったよ。元の画像は、チェックを外して残してあるよ`); });
+  }
   else if(b.dataset.tr==='edit'){
     const m=showModal(`<h3>名前を変える</h3><input type="text" id="trName" value="${escapeHtml(t.name)}"><div class="modal-actions"><button class="btn btn-outline" id="trNo">キャンセル</button><button class="btn btn-primary" id="trOk">保存</button></div>`);
     $c('trNo').onclick=()=>m.close(); $c('trOk').onclick=async()=>{ const v=$c('trName').value.trim(); if(!v){ toast('名前を入力してね'); return; } t.name=v; m.close(); await trayTx('readwrite',s=>{ s.put(t); }).catch(()=>toast('保存できなかったよ')); renderTray(); };
@@ -5956,9 +5963,8 @@ function saveNow(){ clearTimeout(projectSaveTimer); return baseDataUrl&&edState 
 async function leaveEditor(){ if(!editorOpen()) return; await saveNow(); closeEditor(); }
 function switchTab(t){ document.querySelector(`.tab-btn[data-tab=${t}]`).click(); window.scrollTo(0,0); }
 async function goWatermark(canvas){ const src=canvas.toDataURL('image/png'); if(src.length<100){ toast('画像が大きすぎて送れなかったよ'); return; } await leaveEditor(); switchTab('wm'); loadWmSrc(src,()=>$c('wmEditArea').scrollIntoView({ block:'start' })); }
-async function goCollage(canvas,name){
-  if(!await addToTray(canvas,name)) return;
-  const inHide=editorOpen()&&edMode==='hide', m=showModal(`<h3>📥 置き場に入れたよ</h3><p style="font-size:.9rem;line-height:1.7;">今 ${trayList.length}枚 たまってるよ</p><div style="display:flex;flex-direction:column;gap:8px;">
+function afterTray(n){
+  const inHide=editorOpen()&&edMode==='hide', m=showModal(`<h3>📥 ${n>1?n+'枚を':''}置き場に入れたよ</h3><p style="font-size:.9rem;line-height:1.7;">今 ${trayList.length}枚 たまってるよ</p><div style="display:flex;flex-direction:column;gap:8px;">
     ${inHide?'<button class="btn btn-primary" id="gcNext">🙈 次の画像を隠す</button>':''}<button class="btn ${inHide?'btn-outline':'btn-primary'}" id="gcDeco">🎨 「デコる」でコラージュする</button><button class="btn btn-outline" id="gcStay">この画面に戻る</button></div>`);
   if(inHide) $c('gcNext').onclick=()=>{ m.close(); $c('fileHide').click(); leaveEditor(); };
   $c('gcStay').onclick=()=>m.close();
@@ -5982,10 +5988,127 @@ $c('fileDecoPhoto').onchange=async e=>{
     openPasteModal({ img, crop:true, base:true, opt:{ feather:0, radius:0, photo:'polaroid', dOn:true, dVal:todayStr() }, onDone:async(c,op)=>{ URL.revokeObjectURL(url); const b=bakePaste(c,op); if(!await okToReplaceDeco()) return; await openEditor(b.toDataURL('image/png'),{ ...freshState(), inkTop:true },'deco'); scheduleProjectSave(); } });
   }catch(err){ console.warn(err); toast('画像を読み込めなかったよ'); }
 };
-$c('decoPick').onclick=()=>$c('fileDecoMulti').click(); $c('decoBlank').onclick=()=>startPaper([]);
+$c('decoPick').onclick=()=>$c('fileDecoMulti').click(); $c('decoBlank').onclick=()=>openPaperModal(true);
 $c('fileDecoMulti').onchange=async e=>{ const f=[...e.target.files]; e.target.value=''; if(!f.length) return; const cs=await filesToCanvases(f); if(cs.length) startPaper(cs); };
 $c('decoPaste').onclick=()=>$c('pasteImageInput').click(); $c('decoFrameBtn').onclick=openDecoModal;
 fillDeco(); loadColFrames(); loadTray();
+
+/* ==================== ✂️ 切り取る（置き場に入れる前・貼った画像） ==================== */
+/* rects＝元の画像の座標。multi なら枠をいくつでも作れる */
+function openTrimModal({ src, title, note, multi, rects, fade, okLabel, onDone }){
+  const W=src.width||src.naturalWidth, H=src.height||src.naturalHeight, MIN=Math.max(8,Math.min(W,H)*.03);
+  let rs=(rects||[]).map(r=>({...r})), sel=rs.length?0:-1, zoom=1, drag=null, raf=0;
+  const m=showModal(`<h3>${title}</h3><p class="small-note" style="margin:0 0 6px;line-height:1.6;">${note}</p>
+    <div id="tmBox" style="max-height:50vh;overflow:auto;border-radius:10px;border:1px solid var(--line);background:#e8e2d5;-webkit-overflow-scrolling:touch;"><canvas id="tmCv" style="display:block;margin:0 auto;touch-action:none;"></canvas></div>
+    <div class="zoomRow"><button type="button" id="tmOut">－</button><span class="zlabel" id="tmZ"></span><button type="button" id="tmIn">＋</button>${multi?'<button type="button" class="mini-btn" id="tmAdd" style="width:auto;height:auto;margin-left:auto;font-size:.76rem;white-space:nowrap;padding:8px 9px;">➕ 枠を追加</button><button type="button" class="mini-btn" id="tmDel" style="width:auto;height:auto;font-size:.76rem;white-space:nowrap;padding:8px 9px;">🗑️ 枠を消す</button>':'<button type="button" class="mini-btn" id="tmFull" style="width:auto;height:auto;margin-left:auto;font-size:.76rem;white-space:nowrap;padding:8px 9px;">↺ 全体に戻す</button>'}</div>
+    ${fade!=null?`<label style="margin-top:6px;">切り口</label><div class="seg" id="tmFadeSeg"><button type="button" class="mini-btn" data-tf="0">まっすぐ</button><button type="button" class="mini-btn" data-tf="1">下をふんわり消す</button></div><div class="cut-row" id="tmFadeRow"><label>ふんわりの幅</label><input type="range" id="tmFade" min="5" max="70" value="${fade||30}"></div>`:''}
+    <div class="modal-actions"><button class="btn btn-outline" id="tmNo">キャンセル</button><button class="btn btn-primary" id="tmOk"></button></div>`);
+  const box=$c('tmBox'), cv=$c('tmCv'), ds=Math.min(1,1000/W,Math.sqrt(5e6/(W*H))); cv.width=Math.max(1,Math.round(W*ds)); cv.height=Math.max(1,Math.round(H*ds));
+  let fadeOn=!!fade;
+  const base=()=>Math.min(box.clientWidth, multi ? box.clientWidth : box.clientWidth, multi ? 1e9 : innerHeight*.48*W/H);
+  const size=()=>{ cv.style.width=Math.round(base()*zoom)+'px'; cv.style.height=Math.round(base()*zoom*H/W)+'px'; $c('tmZ').textContent=Math.round(zoom*100)+'%'; draw(); };
+  const k=()=>W/cv.getBoundingClientRect().width; /* 画面1pxが元の画像の何pxか */
+  function draw(){
+    const x=cv.getContext('2d'), px=k()*ds; x.clearRect(0,0,cv.width,cv.height);
+    x.fillStyle='#fff'; x.fillRect(0,0,cv.width,cv.height); x.fillStyle='#ece7de'; const g=12*px; for(let j=0,Y=0;Y<cv.height;Y+=g,j++) for(let X=j%2?g:0;X<cv.width;X+=g*2) x.fillRect(X,Y,g,g);
+    x.drawImage(src,0,0,cv.width,cv.height);
+    x.fillStyle='rgba(30,24,20,.55)'; x.beginPath(); x.rect(0,0,cv.width,cv.height); x.fill();
+    rs.forEach(r=>{ const a=r.x0*ds,b=r.y0*ds,w=(r.x1-r.x0)*ds,h=(r.y1-r.y0)*ds; x.save(); x.beginPath(); x.rect(a,b,w,h); x.clip(); x.fillStyle='#fff'; x.fillRect(a,b,w,h); x.drawImage(src,0,0,cv.width,cv.height);
+      if(fadeOn && fade!=null){ const f=h*$c('tmFade').value/100, gr=x.createLinearGradient(0,b+h-f,0,b+h); gr.addColorStop(0,'rgba(255,255,255,0)'); gr.addColorStop(1,'#fff'); x.fillStyle=gr; x.fillRect(a,b+h-f,w,f); } x.restore(); });
+    rs.forEach((r,i)=>{ const a=r.x0*ds,b=r.y0*ds,c=r.x1*ds,d=r.y1*ds, on=i===sel; x.lineWidth=(on?3:2)*px; x.strokeStyle=on?'#e8776a':'#fff'; x.strokeRect(a,b,c-a,d-b);
+      if(multi){ const q=11*px; x.fillStyle=on?'#e8776a':'#6b665e'; x.beginPath(); x.arc(a+q*1.7,b+q*1.7,q,0,7); x.fill(); x.fillStyle='#fff'; x.font=`700 ${13*px}px sans-serif`; x.textAlign='center'; x.textBaseline='middle'; x.fillText(i+1,a+q*1.7,b+q*1.75); }
+      if(on) [[a,b],[c,b],[a,d],[c,d],[(a+c)/2,b],[(a+c)/2,d],[a,(b+d)/2],[c,(b+d)/2]].forEach(([X,Y])=>{ x.beginPath(); x.arc(X,Y,7*px,0,7); x.fillStyle='#e8776a'; x.fill(); x.lineWidth=2*px; x.strokeStyle='#fff'; x.stroke(); }); });
+    $c('tmOk').textContent=multi ? (rs.length?`${rs.length}か所を${okLabel}`:okLabel) : okLabel; $c('tmOk').disabled=!rs.length; $c('tmOk').style.opacity=rs.length?'':'.5';
+    if(multi) $c('tmDel').style.opacity=sel<0?.45:'';
+    if(fade!=null){ document.querySelectorAll('[data-tf]').forEach(b=>b.classList.toggle('on',!!+b.dataset.tf===fadeOn)); $c('tmFadeRow').style.display=fadeOn?'':'none'; }
+  }
+  /* 今見えている所の真ん中に枠を作る */
+  const add=()=>{ const q=k(), b=box.getBoundingClientRect(), c=cv.getBoundingClientRect(), vx0=Math.max(0,(b.left-c.left)*q), vx1=Math.min(W,(b.right-c.left)*q), vy0=Math.max(0,(b.top-c.top)*q), vy1=Math.min(H,(b.bottom-c.top)*q), w=vx1-vx0, h=vy1-vy0;
+    rs.push({ x0:vx0+w*.06, x1:vx1-w*.06, y0:vy0+h*.3, y1:vy1-h*.3 }); sel=rs.length-1; draw(); };
+  const pt=e=>{ const r=cv.getBoundingClientRect(), q=k(); return { x:(e.clientX-r.left)*q, y:(e.clientY-r.top)*q, t:20*q }; };
+  const edges=(r,p)=>{ const t=p.t, tx=Math.min(t,(r.x1-r.x0)*.3), ty=Math.min(t,(r.y1-r.y0)*.3), out=[]; if(p.x<r.x0-t||p.x>r.x1+t||p.y<r.y0-t||p.y>r.y1+t) return null;
+    if(p.x<r.x0+tx) out.push('x0'); else if(p.x>r.x1-tx) out.push('x1'); if(p.y<r.y0+ty) out.push('y0'); else if(p.y>r.y1-ty) out.push('y1'); return out; };
+  const apply=()=>{
+    if(!drag||drag.scroll) return; const p=pt(drag.e), o=drag.o, r=rs[sel], dx=p.x-drag.p.x, dy=p.y-drag.p.y, cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+    if(!drag.ed.length){ const w=o.x1-o.x0,h=o.y1-o.y0; r.x0=cl(o.x0+dx,0,W-w); r.y0=cl(o.y0+dy,0,H-h); r.x1=r.x0+w; r.y1=r.y0+h; }
+    else drag.ed.forEach(q=>{ if(q==='x0') r.x0=cl(o.x0+dx,0,r.x1-MIN); if(q==='x1') r.x1=cl(o.x1+dx,r.x0+MIN,W); if(q==='y0') r.y0=cl(o.y0+dy,0,r.y1-MIN); if(q==='y1') r.y1=cl(o.y1+dy,r.y0+MIN,H); });
+    draw();
+  };
+  /* 枠を画面の端まで引っぱったら、自動でスクロール */
+  const loop=()=>{ if(!drag||drag.scroll||!$c('tmBox')){ raf=0; return; } const b=box.getBoundingClientRect(), y=drag.e.clientY; const v=y<b.top+28?-6:y>b.bottom-28?6:0; if(v&&drag.moved){ const s=box.scrollTop; box.scrollTop+=v; if(box.scrollTop!==s) apply(); } raf=requestAnimationFrame(loop); };
+  cv.addEventListener('pointerdown',e=>{
+    if(drag) return; cv.setPointerCapture?.(e.pointerId); const p=pt(e); let i=-1, ed=null;
+    if(sel>=0 && (ed=edges(rs[sel],p))) i=sel; else for(let j=rs.length-1;j>=0;j--) if((ed=edges(rs[j],p))){ i=j; break; }
+    if(i>=0){ sel=i; drag={ id:e.pointerId, ed, p, o:{...rs[i]}, e:{ clientX:e.clientX, clientY:e.clientY } }; if(!raf) raf=requestAnimationFrame(loop); draw(); }
+    else drag={ id:e.pointerId, scroll:true, x:e.clientX, y:e.clientY };
+  });
+  cv.addEventListener('pointermove',e=>{ if(!drag||drag.id!==e.pointerId) return; e.preventDefault(); if(drag.scroll){ box.scrollTop-=e.clientY-drag.y; box.scrollLeft-=e.clientX-drag.x; drag.x=e.clientX; drag.y=e.clientY; return; } drag.moved=true; drag.e={ clientX:e.clientX, clientY:e.clientY }; apply(); });
+  const end=e=>{ if(drag?.id===e.pointerId) drag=null; }; cv.addEventListener('pointerup',end); cv.addEventListener('pointercancel',end);
+  const setZoom=z=>{ const c=(box.scrollTop+box.clientHeight/2)/Math.max(1,cv.clientHeight); zoom=Math.max(.3,Math.min(4,z)); size(); box.scrollTop=c*cv.clientHeight-box.clientHeight/2; };
+  $c('tmIn').onclick=()=>setZoom(zoom*1.3); $c('tmOut').onclick=()=>setZoom(zoom/1.3);
+  if(multi){ $c('tmAdd').onclick=add; $c('tmDel').onclick=()=>{ if(sel<0){ toast('消したい枠をタップして選んでね'); return; } rs.splice(sel,1); sel=rs.length-1; draw(); }; }
+  else $c('tmFull').onclick=()=>{ rs=[{x0:0,y0:0,x1:W,y1:H}]; sel=0; draw(); };
+  if(fade!=null){ $c('tmFadeSeg').onclick=e=>{ const b=e.target.closest('[data-tf]'); if(b){ fadeOn=!!+b.dataset.tf; draw(); } }; $c('tmFade').oninput=draw; }
+  $c('tmNo').onclick=()=>m.close();
+  $c('tmOk').onclick=()=>{ if(!rs.length) return; const out=rs.map(r=>({ x0:Math.round(r.x0), y0:Math.round(r.y0), x1:Math.round(r.x1), y1:Math.round(r.y1) })), f=fadeOn&&fade!=null?+$c('tmFade').value:0; m.close(); onDone(out,f); };
+  size(); if(multi && !rs.length) add();
+}
+function cropTo(src,r,maxSide){ return canvasFromImage(src,r.x0,r.y0,Math.max(1,r.x1-r.x0),Math.max(1,r.y1-r.y0),maxSide); }
+/* 囲んだ所を1つずつ置き場へ。上にあるものから順番に */
+function trimToTray(src,name,done){
+  openTrimModal({ src, multi:true, title:'✂️ 使う所だけ切り取る', okLabel:'置き場に入れる', note:'使いたい所を枠で囲んでね。「➕ 枠を追加」で何か所でも選べて、1つずつ別の画像になるよ。枠の外をなぞると画面が動くよ',
+    onDone:async rs=>{ rs.sort((a,b)=>a.y0-b.y0||a.x0-b.x0); let n=0; for(const r of rs){ if(!await addToTray(cropTo(src,r),rs.length>1?`${name} ${n+1}`:name)) break; n++; } if(n) done(n); } });
+}
+function goCollage(canvas,name){
+  const m=showModal(`<h3>📥 コラージュに使う</h3><div style="display:flex;flex-direction:column;gap:8px;"><button class="btn btn-primary" id="gcAll">🖼️ そのまま全部使う</button><button class="btn btn-primary" id="gcTrim">✂️ 使う所だけ切り取る</button><button class="btn btn-outline" id="gcNo">やめる</button></div>`);
+  $c('gcNo').onclick=()=>m.close();
+  $c('gcAll').onclick=async()=>{ m.close(); if(await addToTray(canvas,name)) afterTray(1); };
+  $c('gcTrim').onclick=()=>{ m.close(); trimToTray(canvas,name,afterTray); };
+}
+/* 貼った画像・スタンプの切り取り。元の姿（full）は残しておく */
+async function openStampTrim(id){
+  const st=edState?.stamps.find(s=>s.id===id); if(st?.type!=='image') return;
+  const pasted=!!st.paste?.orig, full=pasted?(st.paste.full||st.paste.orig):(st.full||st.src), img=await loadImage(full).catch(()=>null), now=pasted?await loadImage(st.paste.orig).catch(()=>null):null;
+  if(!img||(pasted&&!now)||!edState){ toast('元の画像が読み込めなかったよ'); return; }
+  const W=img.naturalWidth, H=img.naturalHeight, whole={x0:0,y0:0,x1:W,y1:H}, old=st.crop?.r||whole;
+  openTrimModal({ src:img, multi:false, title:'✂️ 切り取る', okLabel:'決定', note:'枠の丸をなぞって、残したい所だけにしてね。元の姿は残しておくから、あとで全体に戻せるよ', rects:[old], fade:st.crop?.fade||0,
+    onDone:async([r],fade)=>{
+      const c=cropTo(img,r); if(fade){ const x=c.getContext('2d'), f=c.height*fade/100, g=x.createLinearGradient(0,c.height-f,0,c.height); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'#000'); x.globalCompositeOperation='destination-out'; x.fillStyle=g; x.fillRect(0,c.height-f,c.width,f+1); }
+      if(pasted) await photoFont(st.paste);
+      const t=edState?.stamps.find(s=>s.id===id); if(!t) return;
+      /* 見た目の大きさと位置が変わらないように、元の1pxあたりの大きさをそろえる */
+      const kx=pasted ? t.width/pasteOuter(now.naturalWidth,now.naturalHeight,t.paste).w : t.width/(old.x1-old.x0), ky=pasted ? kx : t.height/(old.y1-old.y0);
+      const b=pasted?bakePaste(c,t.paste):c, a=(t.angle||0)*Math.PI/180, dx=((r.x0+r.x1)-(old.x0+old.x1))/2*kx, dy=((r.y0+r.y1)-(old.y0+old.y1))/2*ky;
+      const isFull=!fade&&r.x0<=0&&r.y0<=0&&r.x1>=W&&r.y1>=H, s=(r.x1-r.x0)/c.width;
+      checkpoint();
+      t.x+=dx*Math.cos(a)-dy*Math.sin(a); t.y+=dx*Math.sin(a)+dy*Math.cos(a);
+      t.width=b.width*kx*s; t.height=b.height*ky*s;
+      if(pasted) t.paste={ ...t.paste, full, orig:isFull?full:canvasSrc(c) }; else t.full=full;
+      t.src=pasted||!isFull?canvasSrc(b):full;
+      if(isFull) delete t.crop; else t.crop={ r, fade };
+      updateSelBar(); requestRender(); scheduleProjectSave(); toast(isFull?'全体に戻したよ':'切り取ったよ');
+    } });
+}
+
+/* ---- 🎨 背景（台紙）の色だけを選ぶ ---- */
+const PAPER_COLORS=['#ffffff','#fff4f1','#ffd9d4','#ffe9b8','#fdf6d8','#d9efe0','#d6e8f7','#e4dbf3','#e8ddd0','#3a3f5c','#2b2826'];
+function openPaperModal(start){
+  if(!start && !edState?.paper) return;
+  const keep=start?null:{...edState.paper}, p=start?{ bg:decoOpt.bg, kind:decoOpt.bgKind }:{...edState.paper};
+  const m=showModal(`<h3>🎨 背景の色</h3><div style="text-align:center;"><canvas id="paPrev" style="max-width:100%;max-height:34vh;box-shadow:var(--shadow);"></canvas></div>
+    <div id="paSw" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px;">${PAPER_COLORS.map(c=>`<button type="button" data-pc="${c}" aria-label="${c}" style="width:36px;height:36px;border-radius:50%;border:2px solid var(--line);background:${c};padding:0;cursor:pointer;"></button>`).join('')}</div>
+    <div class="cut-row" style="margin-top:12px;"><label>好きな色</label><input type="color" id="paBg"><label>柄</label><select id="paKind" style="flex:1;">${optHtml(PAPER_KINDS,p.kind)}</select></div>
+    ${start?'<p class="small-note" style="line-height:1.6;">編集画面の「🎀 貼る/台紙」→「🎨 背景の色」で、あとから変えられるよ</p>':''}
+    <div class="modal-actions"><button class="btn btn-outline" id="paNo">キャンセル</button><button class="btn btn-primary" id="paOk">${start?'この色ではじめる':'決定'}</button></div>`);
+  const [W,H]=start?COL_SIZES[decoOpt.size]:[baseImg.naturalWidth,baseImg.naturalHeight], cv=$c('paPrev'), k=600/Math.max(W,H); cv.width=Math.round(W*k); cv.height=Math.round(H*k);
+  const draw=()=>{ const x=cv.getContext('2d'); x.setTransform(k,0,0,k,0,0); if(start) paintPaper(x,W,H,p.bg,p.kind); else { edState.paper={...p}; paintLayers(x,()=>x.drawImage(overlayCanvas,0,0),false); }
+    $c('paBg').value=p.bg; document.querySelectorAll('[data-pc]').forEach(b=>{ b.style.outline=b.dataset.pc===p.bg.toLowerCase()?'3px solid var(--coral)':''; b.style.outlineOffset='2px'; }); };
+  $c('paSw').onclick=e=>{ const b=e.target.closest('[data-pc]'); if(b){ p.bg=b.dataset.pc; draw(); } }; $c('paBg').oninput=e=>{ p.bg=e.target.value; draw(); }; $c('paKind').onchange=e=>{ p.kind=e.target.value; draw(); };
+  $c('paNo').onclick=()=>{ if(!start) edState.paper=keep; m.close(); requestRender(); };
+  $c('paOk').onclick=()=>{ m.close(); if(start){ decoOpt.bg=p.bg; decoOpt.bgKind=p.kind; saveDecoPrefs(); fillDeco(); startPaper([]); return; } edState.paper=keep; checkpoint(); edState.paper={...p}; requestRender(); scheduleProjectSave(); };
+  draw();
+}
+$c('decoBgBtn').onclick=()=>openPaperModal(false);
 </script>
 </body>
 </html>
