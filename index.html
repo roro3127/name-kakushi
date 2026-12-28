@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ないしょフィルター</title>
+<title>ないしょアトリエ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Yomogi&family=Hachi+Maru+Pop&family=Kiwi+Maru:wght@500&family=Zen+Maru+Gothic:wght@700&family=Mochiy+Pop+One&family=Yusei+Magic&family=DotGothic16&family=Dancing+Script:wght@600&family=Great+Vibes&family=Pacifico&family=Sacramento&family=Dancing+Script&family=Pacifico&family=Great+Vibes&display=swap" rel="stylesheet">
@@ -221,9 +221,9 @@
   .tab-btn{ font-size:clamp(.62rem,3vw,.86rem); white-space:nowrap; padding:8px 0; min-width:0; line-height:1.35; }
   .tab-btn span{ display:block; font-size:1.15em; } .tabs{ gap:5px; }
   @media(min-width:700px){ .tab-btn{ padding:11px 0; } .tab-btn span{ display:inline; margin-right:4px; } }
-  #colDate{ -webkit-appearance:none; appearance:none; min-width:0; min-height:43px; box-sizing:border-box; }
+  .date-in{ font-size:16px !important; -webkit-appearance:none; appearance:none; min-width:0; min-height:43px; box-sizing:border-box; }
   .col-f{ display:flex; gap:8px; } .col-f>div{ flex:1; min-width:0; } .col-f select,.col-f input{ width:100%; }
-  #colCanvas{ display:block; margin:0 auto; width:auto; max-width:100%; max-height:58vh; touch-action:none; box-shadow:var(--shadow); }
+  .wm-img-item.on .wm-img-thumb{ outline:3px solid var(--coral); outline-offset:-1px; }
   .cut-row input[type=color]{ width:44px; height:32px; padding:2px; flex:none; }
   .stitch-list{ display:flex; gap:8px; overflow-x:auto; padding:10px 2px 4px; }
   .stitch-item{ flex:none; width:96px; border:1px solid var(--line); border-radius:12px; background:var(--paper); padding:6px; position:relative; }
@@ -274,15 +274,15 @@
 <body>
 
 <header>
-  <h1>🙈 ないしょフィルター</h1>
+  <h1>🙈 ないしょアトリエ</h1>
 </header>
 
 <div class="tabs">
   <button class="tab-btn active" data-tab="hide"><span>🙈</span>名前隠し</button>
-  <button class="tab-btn" data-tab="wm"><span>💧</span>透かし</button>
+  <button class="tab-btn" data-tab="deco"><span>🎨</span>デコる</button>
   <button class="tab-btn" data-tab="stitch"><span>🧩</span>つなげる</button>
   <button class="tab-btn" data-tab="cut"><span>✂️</span>切り抜き</button>
-  <button class="tab-btn" data-tab="col"><span>🎀</span>コラージュ</button>
+  <button class="tab-btn" data-tab="wm"><span>💧</span>透かし</button>
 </div>
 
 <main>
@@ -304,10 +304,6 @@
       </div>
       <div>
         <div class="section-title">🖼️ スクショを選ぶ</div>
-        <label class="edit-only-row" for="editOnlyToggle">
-          <span class="edit-only-text">✏️ 加工だけモード<span class="small-note">名前は探さずに、すぐ編集画面を開くよ</span></span>
-          <input type="checkbox" id="editOnlyToggle" class="switch">
-        </label>
         <div class="resume-card" id="resumeCard" style="display:none;">
           <img id="resumeThumb" alt="前回の画像">
           <div style="flex:1;min-width:0;">
@@ -454,7 +450,8 @@
       <p class="small-note" id="stitchSlideHint" style="text-align:center;margin:2px 0 0;line-height:1.6;">2枚目以降の画像をタップして選ぶと、指で上下にずらして重ねられるよ（ずらしている間は半透明になるよ）</p>
       <div class="toolbar">
         <button class="btn btn-primary" id="stitchExport">⬇️ 画像を書き出す</button>
-        <button class="btn btn-outline" id="stitchToEditor">🎨 編集画面で加工する</button>
+        <button class="btn btn-outline" id="stitchToEditor">🙈 名前を隠す</button>
+        <button class="btn btn-outline" id="stitchToDeco">🎨 デコる</button>
         <button class="btn btn-outline" id="stitchClear">🗑️ 全部やり直す</button>
       </div>
     </div>
@@ -500,53 +497,36 @@
       <div class="toolbar" style="margin-top:4px;">
         <button class="btn btn-primary" id="cutStamp" type="button">😊 マイスタンプに登録</button>
         <button class="btn btn-outline" id="cutPlace" type="button">📎 画像に貼る</button>
+        <button class="btn btn-outline" id="cutTray" type="button">📥 コラージュに使う</button>
         <button class="btn btn-outline" id="cutSave" type="button">⬇️ 透過PNGで保存</button>
       </div>
       <input type="file" id="cutPlaceFile" accept="image/*" style="display:none;">
     </div>
   </section>
 
-  <section id="panel-col" class="panel">
-    <div class="section-title">🎀 コラージュ・フレーム</div>
-    <p class="small-note" style="line-height:1.7;margin:0 0 8px;">画像をまとめて選ぶと、1枚の中に並べられるよ。1枚だけ選んで、フレームや日付をつけるのもOKだよ</p>
-    <div class="dropzone" id="dropzoneCol" style="padding:22px 14px;">タップして画像を選んでね（まとめて9枚まで）</div>
-    <input type="file" id="fileCol" accept="image/*" multiple style="display:none;"><input type="file" id="fileColOne" accept="image/*" style="display:none;">
-    <div id="colArea" style="display:none;">
-      <div class="zoomRow" style="justify-content:space-between;"><span class="small-note" id="colCount"></span><button type="button" class="mini-btn" id="colMore" style="width:auto;font-size:.76rem;">＋ 画像を追加</button></div>
-      <canvas id="colCanvas"></canvas>
-      <p class="small-note" id="colHint" style="text-align:center;margin:8px 0 0;line-height:1.6;"></p>
-      <div id="colSelBar" class="see-warn" style="display:none;color:var(--ink);">
-        <div class="cut-row" style="margin-top:0;"><label>大きさ</label><input type="range" id="colZoom" min="0" max="100"></div>
-        <div class="seg" style="margin-top:8px;"><button type="button" class="mini-btn" id="colFit">全体を入れる</button><button type="button" class="mini-btn" id="colFill">枠いっぱい</button><button type="button" class="mini-btn" id="colRot">↻ 回転</button><button type="button" class="mini-btn" id="colSwapBtn">🔁 入れ替え</button><button type="button" class="mini-btn" id="colRepBtn">🖼️ 差し替え</button><button type="button" class="mini-btn" id="colDel">🗑️ 外す</button></div>
-      </div>
-      <div class="divider"></div>
-      <div class="section-title">① 並べ方</div>
-      <div class="seg"><button type="button" class="mini-btn" data-cl="grid">同じ大きさ</button><button type="button" class="mini-btn" data-cl="big">1枚だけ大きく</button><button type="button" class="mini-btn" data-cl="strip">縦長コマ</button><button type="button" class="mini-btn" data-cl="album">アルバム風</button></div>
-      <button type="button" class="btn btn-outline" id="colVar" style="width:100%;margin-top:8px;">🔀 別の並べ方にする</button>
-      <label style="margin-top:10px;">できあがりの形</label>
-      <div class="seg"><button type="button" class="mini-btn" data-cs="square">正方形</button><button type="button" class="mini-btn" data-cs="tall">縦長</button><button type="button" class="mini-btn" data-cs="wide">横長</button></div>
-      <div class="cut-row"><label>すきま</label><input type="range" id="colGap" min="0" max="50"><label>角の丸さ</label><input type="range" id="colRadius" min="0" max="100"></div>
-      <div class="cut-row"><label>背景</label><input type="color" id="colBg"><select id="colBgKind" style="flex:1;"><option value="plain">無地</option><option value="dot">ドット</option><option value="check">チェック</option></select></div>
-      <div class="divider"></div>
-      <div class="section-title">② フレーム</div>
-      <div class="seg"><button type="button" class="mini-btn" data-cf="none">なし</button><button type="button" class="mini-btn" data-cf="simple">シンプル</button><button type="button" class="mini-btn" data-cf="lace">レース</button><button type="button" class="mini-btn" data-cf="heart">ハート</button><button type="button" class="mini-btn" data-cf="check">チェック</button><button type="button" class="mini-btn" data-cf="star">星</button></div>
-      <div class="cut-row" id="colFrameOpt"><label>色</label><input type="color" id="colFrameColor"><label>太さ</label><input type="range" id="colFrameSize" min="0" max="100"></div>
-      <button type="button" class="btn btn-outline" id="colFrameAdd" style="width:100%;margin-top:8px;">＋ 自分のフレームを登録</button>
-      <p class="small-note" style="margin:4px 0 0;">真ん中が透明の画像（PNG）を使ってね</p>
-      <input type="file" id="colFrameFile" accept="image/png,image/webp" style="display:none;"><input type="text" id="colFrameSearch" placeholder="フレームを検索..." style="display:none;margin-top:6px;">
-      <div id="colFrameGrid" class="wm-img-grid"></div>
-      <div class="divider"></div>
-      <div class="section-title">③ 日付・コメント</div>
-      <div class="seg"><button type="button" class="mini-btn" data-cm="none">なし</button><button type="button" class="mini-btn" data-cm="date">日付だけ</button><button type="button" class="mini-btn" data-cm="text">コメントだけ</button><button type="button" class="mini-btn" data-cm="both">日付＋コメント</button></div>
-      <div id="colCapOpt">
-        <div id="colTextRow"><label style="margin-top:8px;">コメント</label><textarea id="colText" rows="2" placeholder="例）はじめてのクリスマス♡" style="width:100%;font-size:16px;"></textarea><label>コメントのフォント</label><select id="colTextFont" style="width:100%;"></select></div>
-        <div id="colDateRow"><div class="col-f" style="margin-top:8px;"><div><label>日付</label><input type="date" id="colDate" style="font-size:16px;"></div><div><label>書き方</label><select id="colDateFmt"><option value="dot">2026.12.24</option><option value="slash">2026/12/24</option><option value="short">'26.12.24</option><option value="md">12/24</option><option value="en">Dec. 24, 2026</option><option value="jp">2026年12月24日</option></select></div></div><label>日付のフォント</label><select id="colDateFont" style="width:100%;"></select></div>
-        <div class="col-f" style="margin-top:8px;"><div><label>場所</label><select id="colCapPos"><option value="bottom">下の余白</option><option value="top">上の余白</option><option value="free">画像の上（指で動かす）</option></select></div><div><label>フチ</label><select id="colCapOutline"><option value="none">なし</option><option value="white">白</option><option value="dark">黒</option></select></div></div>
-        <div class="cut-row"><label>色</label><input type="color" id="colCapColor"><label>大きさ</label><input type="range" id="colCapSize" min="0" max="100"></div>
-      </div>
-      <div class="divider"></div>
-      <div class="section-title">④ できあがり</div>
-      <div class="toolbar" style="margin-top:4px;"><button type="button" class="btn btn-primary" id="colExport">⬇️ 画像を書き出す</button><button type="button" class="btn btn-outline" id="colEdit">🎨 編集画面でデコる</button><button type="button" class="btn btn-outline" id="colReset">↺ 全部やり直す</button></div>
+  <section id="panel-deco" class="panel">
+    <div class="resume-card" id="decoResume" style="display:none;">
+      <img id="decoResumeThumb" alt="作りかけの画像">
+      <div style="flex:1;min-width:0;"><button class="btn btn-primary" id="decoResumeBtn" type="button" style="width:100%;">▶️ 作りかけの続きから</button><div class="small-note" id="decoResumeTime" style="margin-top:4px;"></div></div>
+      <button class="icon-btn" id="decoResumeDel" type="button" title="続きを消す">🗑️</button>
+    </div>
+    <div class="section-title">🖼️ 1枚の画像を加工する</div>
+    <div class="dropzone" id="dropzoneDeco" style="padding:20px 14px;">タップして画像を選んでね<br><span class="small-note">名前は探さずに、すぐ編集画面が開くよ</span></div><input type="file" id="fileDeco" accept="image/*" style="display:none;">
+    <button type="button" class="btn btn-outline" id="decoPhotoBtn" style="width:100%;margin-top:8px;">📸 写真風にする（白ふち・日付）</button><input type="file" id="fileDecoPhoto" accept="image/*" style="display:none;">
+    <div class="divider"></div>
+    <div class="section-title">🎀 台紙に貼ってコラージュする</div>
+    <label>台紙の形</label><div class="seg"><button type="button" class="mini-btn" data-ds="tall">縦長</button><button type="button" class="mini-btn" data-ds="square">正方形</button><button type="button" class="mini-btn" data-ds="wide">横長</button></div>
+    <div class="cut-row"><label>台紙の色</label><input type="color" id="decoBg"><select id="decoBgKind" style="flex:1;"><option value="plain">無地</option><option value="dot">ドット</option><option value="check">チェック</option><option value="stripe">ストライプ</option></select></div>
+    <label style="margin-top:10px;">画像のふち</label><div class="seg"><button type="button" class="mini-btn" data-dp="polaroid">チェキ風</button><button type="button" class="mini-btn" data-dp="even">白ふち</button><button type="button" class="mini-btn" data-dp="none">そのまま</button></div>
+    <div class="cut-row" style="min-height:44px;"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;"><input type="checkbox" id="decoDateOn" style="width:auto;margin:0;"> 📅 日付も入れる</label><input type="date" class="date-in" id="decoDate" style="flex:1;min-width:0;"></div>
+    <div class="toolbar" style="margin-top:8px;"><button type="button" class="btn btn-primary" id="decoPick">🖼️ 画像を選んではじめる</button><button type="button" class="btn btn-outline" id="decoBlank">まっさらではじめる</button></div>
+    <p class="small-note" style="line-height:1.7;margin:4px 0 0;">1回に9枚まで選べるよ。ふちや日付は、貼ったあとでも1枚ずつ変えられるよ</p><input type="file" id="fileDecoMulti" accept="image/*" multiple style="display:none;">
+    <div class="divider"></div>
+    <div class="section-title" id="trayTitle">📥 コラージュ用の置き場</div>
+    <p class="small-note" id="trayEmpty" style="line-height:1.7;">まだ空っぽだよ。名前を隠した画像などは、「できあがり」の画面で「📥 コラージュに使う」を押すとここにたまるよ</p>
+    <div id="trayBox" style="display:none;">
+      <input type="text" id="traySearch" placeholder="置き場を検索..." style="display:none;"><div id="trayGrid" class="wm-img-grid"></div>
+      <div class="toolbar"><button type="button" class="btn btn-primary" id="trayGo"></button><button type="button" class="btn btn-outline" id="trayAll"></button><button type="button" class="btn btn-outline" id="trayClear">🗑️ 全部消す</button></div>
     </div>
   </section>
 
@@ -586,6 +566,7 @@
     <div class="ed-selbar" id="selBar"></div>
 
     <div class="ed-subbar" id="sub-brush">
+      <button class="chip" data-ink type="button" style="display:none;"></button>
       <button class="chip" id="repairPenBtn" type="button" title="丸ペン＋名前隠しの色に切り替える">⭐ 修正ペン</button>
       <select id="brushKind">
         <option value="marker">透けマーカー</option>
@@ -615,6 +596,7 @@
     </div>
 
     <div class="ed-subbar" id="sub-mosaic">
+      <button class="chip" data-ink type="button" style="display:none;"></button>
       <select id="mosaicMode" style="max-width:150px;">
         <option value="line">なぞる</option>
         <option value="rect">四角で範囲</option>
@@ -634,7 +616,7 @@
 
     <div class="ed-subbar" id="sub-stamp">
       <button class="chip" id="pasteImageBtn" type="button" style="background:#e8776a;border-color:#e8776a;color:#fff;">📎 画像を貼る</button>
-      <input type="file" id="pasteImageInput" accept="image/*" style="display:none;">
+      <input type="file" id="pasteImageInput" accept="image/*" multiple style="display:none;">
       <button class="chip" id="stampEmojiManage">😊 絵文字一覧</button>
       <span class="small-note" style="color:#cfc7ba;flex:none;">選んで画像をタップ→</span>
       <div id="stampChips" style="display:flex;gap:6px;align-items:center;"></div>
@@ -648,6 +630,7 @@
     <div class="ed-subbar" id="sub-comment">
       <button class="chip" id="msgWindowBtn" type="button" style="background:#e8776a;border-color:#e8776a;color:#fff;">💬 メッセージ窓を置く</button>
       <span class="small-note" style="color:#cfc7ba;flex:none;">文字だけなら画像をタップ</span>
+      <button class="chip" data-date type="button">📅 日付を入れる</button>
     </div>
 
     <div class="ed-subbar" id="sub-eraser">
@@ -656,8 +639,17 @@
       <span class="small-note" style="color:#cfc7ba;">塗った部分が薄くなって、下の文字が見えるよ</span>
     </div>
 
+    <div class="ed-subbar" id="sub-deco">
+      <button class="chip" id="decoPaste" type="button" style="background:#e8776a;border-color:#e8776a;color:#fff;">📎 画像を貼る</button>
+      <button class="chip" id="decoTray" type="button">📥 置き場から</button>
+      <button class="chip" id="decoFrameBtn" type="button">🎀 台紙・フレーム</button>
+      <button class="chip" data-date type="button">📅 日付</button>
+      <input type="file" id="frameFile" accept="image/png,image/webp" style="display:none;">
+    </div>
+
     <div class="ed-tools">
       <button class="ed-tool on" data-tool="move"><span class="ic">✋</span>移動/選択</button>
+      <button class="ed-tool" data-tool="deco" id="decoToolBtn" style="display:none;"><span class="ic">🎀</span>貼る/台紙</button>
       <button class="ed-tool" data-tool="brush"><span class="ic">🖍️</span>ブラシ</button>
       <button class="ed-tool" data-tool="mosaic"><span class="ic">🌫️</span>モザイク</button>
       <button class="ed-tool" data-tool="stamp"><span class="ic">🏷️</span>スタンプ</button>
@@ -780,6 +772,10 @@ function showResultModal(canvas, filename){
     <p class="small-note" id="rmInfo" style="margin:0 0 6px;"></p>
     <img class="resultImg" id="rmImg" alt="">
     <p class="small-note" style="line-height:1.7;">📱 画像を<b>長押し</b>して「画像を保存」を選んでね（アプリ内ブラウザだと自動ダウンロードが効かないことがあるよ）<br>PCやブラウザによっては下のボタンからも保存できるよ</p>
+    <div class="toolbar" style="margin:8px 0 0;">
+      ${/^watermark/.test(base)?'':'<button class="btn btn-outline" id="rmWm" type="button">💧 透かしを入れる</button>'}
+      <button class="btn btn-outline" id="rmTray" type="button">📥 コラージュに使う</button>
+    </div>
     <div class="modal-actions">
       <button class="btn btn-outline" id="rmClose">閉じる</button>
       <a class="btn btn-primary" id="rmDownload">⬇️ ダウンロードを試す</a>
@@ -813,6 +809,8 @@ function showResultModal(canvas, filename){
     }catch(e){ console.warn(e); }
   },60);
   document.getElementById('rmClose').onclick=()=>m.close();
+  if(document.getElementById('rmWm')) document.getElementById('rmWm').onclick=()=>{ m.close(); goWatermark(canvas); };
+  document.getElementById('rmTray').onclick=()=>{ m.close(); goCollage(canvas, {n:'名前隠し',s:'つなげた画像',w:'透かし入り',d:'デコった画像'}[base[0]]); };
 }
 function shadeColor(hex, percent){
   const num = parseInt(hex.replace('#',''),16);
@@ -1275,6 +1273,7 @@ let eraserPreviewPt = null;   // 消しゴム範囲表示用（画像座標）
 let drawPreviewPt = null;     // ブラシ・モザイク系の範囲表示用（画像座標）
 let dpr = Math.max(1, window.devicePixelRatio||1);
 
+let edMode = 'hide';            // 'hide'＝名前隠し／'deco'＝デコる
 const effectCache = {};        // モザイク/ぼかし済み画像のキャッシュ
 
 function freshState(){ return { ops:[], stamps:[], comments:[] }; }
@@ -1296,7 +1295,7 @@ function migrateState(s){
   /* なくしたフォントは手書き風１に */
   (s.comments||[]).forEach(c=>{ if(/Klee One/.test(c.font||'')) c.font=DEFAULT_COMMENT_FONT; });
   const withId = (o)=> (o.t==='erase' || o.id) ? o : { ...o, id:uid() };
-  if(s.ops) return { ops:s.ops.map(withId), stamps:(s.stamps||[]).map(normalizeStamp), comments:s.comments||[] };
+  if(s.ops) return { ops:s.ops.map(withId), stamps:(s.stamps||[]).map(normalizeStamp), comments:s.comments||[], ...(s.paper?{paper:s.paper}:{}), ...(s.frame?{frame:s.frame}:{}), ...(s.inkTop?{inkTop:true}:{}) };
   const ops = [];
   (s.boxes||[]).forEach(b=> ops.push({ t:'box', ...b }));
   (s.strokes||[]).forEach(st=> ops.push({ t:'stroke', ...st }));
@@ -1389,7 +1388,7 @@ function getEffectSource(kind, amount, veil, deep){
     const cols = Math.max(1, Math.round(W/size));
     const rows = Math.max(1, Math.round(H/size));
     const tmp = document.createElement('canvas'); tmp.width=cols; tmp.height=rows;
-    tmp.getContext('2d').drawImage(baseImg, 0,0,cols,rows);
+    tmp.getContext('2d').drawImage(effectBase(), 0,0,cols,rows);
     octx.imageSmoothingEnabled = false;
     octx.drawImage(tmp, 0,0,cols,rows, 0,0,W,H);
   } else {
@@ -1404,7 +1403,7 @@ function getEffectSource(kind, amount, veil, deep){
     tctx.imageSmoothingEnabled = true;
     tctx.imageSmoothingQuality = 'high';
     /* 一気に縮めると形が残ることがあるので、半分ずつ縮める */
-    let from=baseImg, fw=W, fh=H;
+    let from=effectBase(), fw=W, fh=H;
     while(deep && fw/2>sw){
       const half=document.createElement('canvas'); half.width=Math.max(1,Math.round(fw/2)); half.height=Math.max(1,Math.round(fh/2));
       const hx=half.getContext('2d'); hx.imageSmoothingQuality='high'; hx.drawImage(from,0,0,half.width,half.height);
@@ -1679,6 +1678,7 @@ function applyOp(ctx, op){
 function rebuildOverlay(){
   if(!overlayCanvas) return;
   overlayCtx.clearRect(0,0,overlayCanvas.width, overlayCanvas.height);
+  const sig=sceneNow(); if(sig!==sceneSig){ sceneSig=sig; Object.keys(effectCache).forEach(k=>delete effectCache[k]); }
   /* 描いた順番どおりに適用：消しゴムはその時点までの描画にだけ効く */
   edState.ops.forEach(op=> applyOp(overlayCtx, op));
 }
@@ -1689,7 +1689,7 @@ function getStampImage(src){
   if(!src) return null;
   if(stampImageCache.has(src)) return stampImageCache.get(src);
   const img = new Image();
-  img.onload = ()=>requestRender();
+  img.onload = ()=>{ requestRender(); sceneTouched(); };
   img.src = src;
   stampImageCache.set(src,img);
   return img;
@@ -1826,18 +1826,16 @@ function render(){
   edCtx.clearRect(0,0,edCanvas.width, edCanvas.height);
   edCtx.setTransform(dpr*view.scale, 0, 0, dpr*view.scale, dpr*view.tx, dpr*view.ty);
   edCtx.imageSmoothingQuality = 'high';
-  edCtx.drawImage(baseImg, 0, 0);
-  /* 消しゴム中は隠しレイヤーを薄くして、下の文字が透けるように */
-  edCtx.save();
   /* 消しゴム中・線や隠しパーツを選択中は、下の文字が見えるように薄くする */
   /* ぼかし・モザイクは濃さを見ながら調整したいので薄くしない */
   const selOpNow = (selected && selected.type==='op') ? getOpById(selected.id) : null;
-  if(tool==='eraser' || (selOpNow && selOpNow.kind!=='mosaic' && selOpNow.kind!=='blur')) edCtx.globalAlpha = .45;
-  edCtx.drawImage(overlayCanvas, 0, 0);
-  if(activeStroke && scratchCanvas) edCtx.drawImage(scratchCanvas, 0, 0);
-  edCtx.restore();
-  edState.stamps.forEach(st=> drawStamp(edCtx, st));
-edState.comments.forEach(c=> drawComment(edCtx, c));
+  paintLayers(edCtx, ()=>{
+    edCtx.save();
+    if(tool==='eraser' || (selOpNow && selOpNow.kind!=='mosaic' && selOpNow.kind!=='blur')) edCtx.globalAlpha = .45;
+    edCtx.drawImage(overlayCanvas, 0, 0);
+    if(activeStroke && scratchCanvas) edCtx.drawImage(scratchCanvas, 0, 0);
+    edCtx.restore();
+  }, false);
 /* ツールの実際の範囲を円で表示。指の下でも縁が見えるよう二重リングにする */
 const previewPt = tool==='eraser' ? eraserPreviewPt : ((tool==='brush' || tool==='mosaic') ? drawPreviewPt : null);
 if(previewPt && ((tool==='brush' && isShapeKind(document.getElementById('brushKind').value)) || (tool==='mosaic' && mosaicAreaMode()))){
@@ -1918,9 +1916,11 @@ if(previewPt && ((tool==='brush' && isShapeKind(document.getElementById('brushKi
       edCtx.strokeStyle = '#e8776a';
       edCtx.lineWidth = 2.5/view.scale;
       edCtx.setLineDash([8/view.scale, 5/view.scale]);
-      const pad = 6/view.scale;
-      edCtx.strokeRect(m.x-pad, m.y-pad, m.w+pad*2, m.h+pad*2);
+      const pad = 8/view.scale, a = selected.type==='stamp' ? (selItem()?.angle||0)*Math.PI/180 : 0;
+      edCtx.translate(m.x+m.w/2, m.y+m.h/2); edCtx.rotate(a);
+      edCtx.strokeRect(-m.w/2-pad, -m.h/2-pad, m.w+pad*2, m.h+pad*2);
       edCtx.restore();
+      drawSelHandles(edCtx);
     }
   }
 }
@@ -1940,19 +1940,19 @@ document.getElementById('edUndo').addEventListener('click', ()=>{
   if(!undoStack.length) return;
   redoStack.push(cloneState(edState));
   edState = undoStack.pop();
-  selected = null; updateSelBar();
+  selected = null; updateSelBar(); updateInkButtons();
   rebuildOverlay(); requestRender(); updateHistoryButtons(); scheduleProjectSave();
 });
 document.getElementById('edRedo').addEventListener('click', ()=>{
   if(!redoStack.length) return;
   undoStack.push(cloneState(edState));
   edState = redoStack.pop();
-  selected = null; updateSelBar();
+  selected = null; updateSelBar(); updateInkButtons();
   rebuildOverlay(); requestRender(); updateHistoryButtons(); scheduleProjectSave();
 });
 
 /* ---------- ツール切り替え ---------- */
-const SUBBARS = { brush:'sub-brush', mosaic:'sub-mosaic', stamp:'sub-stamp', comment:'sub-comment', eraser:'sub-eraser' };
+const SUBBARS = { brush:'sub-brush', mosaic:'sub-mosaic', stamp:'sub-stamp', comment:'sub-comment', eraser:'sub-eraser', deco:'sub-deco' };
 function setTool(t){
   tool = t;
   if(t!=='eraser') eraserPreviewPt = null;
@@ -1962,7 +1962,7 @@ function setTool(t){
   document.querySelectorAll('.ed-subbar').forEach(s=> s.classList.remove('show'));
   if(SUBBARS[t]) document.getElementById(SUBBARS[t]).classList.add('show');
   const titles = {
-    move:'タップで選択。線や隠しパーツも選んで動かせるよ',
+    deco:'画像を貼ったり、台紙やフレームを変えたりできるよ', move:'タップで選択。線や隠しパーツも選んで動かせるよ',
     brush:'円がブラシの太さだよ。図形は斜めにドラッグして囲んでね', mosaic:'円がモザイクの太さだよ。範囲モードは斜めにドラッグ',
     stamp:'タップした場所に名前文字を置くよ', comment:'タップした場所に文字を入れるよ',
     eraser:'円が消える範囲だよ。なぞって少しずつ修正できるよ',
@@ -2005,7 +2005,7 @@ document.getElementById('eraserWidth').addEventListener('input', ()=>requestRend
 updateTapeVariantUi();
 
 /* ---------- 定規モード・透明度（設定は覚えておく） ---------- */
-appData.editorPrefs = Object.assign({ brushRuler:false, mosaicRuler:false, brushOpacity:100, shapeDash:false, shapeFill:false, editOnly:false, brushOutline:'', mosaicMode:'line' }, appData.editorPrefs||{});
+appData.editorPrefs = Object.assign({ brushRuler:false, mosaicRuler:false, brushOpacity:100, shapeDash:false, shapeFill:false, brushOutline:'', mosaicMode:'line' }, appData.editorPrefs||{});
 function updateRulerButtons(){
   [['brushRulerBtn','brushRuler'],['mosaicRulerBtn','mosaicRuler']].forEach(([id,key])=>{
     const b=document.getElementById(id); if(!b) return;
@@ -2076,21 +2076,6 @@ document.getElementById('mosaicMode').addEventListener('change', e=>{
 });
 updateMosaicModeUi();
 
-/* ---------- 加工だけモード ---------- */
-function updateEditOnlyUi(){
-  const on=!!appData.editorPrefs.editOnly;
-  const t=document.getElementById('editOnlyToggle'); if(!t) return;
-  t.checked=on;
-  t.closest('.edit-only-row')?.classList.toggle('on', on);
-  document.getElementById('dropzoneHideMain').textContent = on ? 'タップして画像を選んでね' : 'タップしてスクショを選んでね';
-  document.getElementById('dropzoneHideSub').textContent = on ? '名前は探さずに、そのまま編集画面が開くよ' : '選ぶと自動で名前を探して隠してから、編集画面が開くよ';
-}
-document.getElementById('editOnlyToggle').addEventListener('change', e=>{
-  appData.editorPrefs.editOnly = e.target.checked;
-  saveData(); updateEditOnlyUi();
-  toast(e.target.checked ? '加工だけモードにしたよ。名前のチェックはそのまま残ってるよ' : '名前隠しモードに戻したよ');
-});
-updateEditOnlyUi();
 function isRulerOn(){
   return tool==='brush' ? !!appData.editorPrefs.brushRuler : tool==='mosaic' ? !!appData.editorPrefs.mosaicRuler : false;
 }
@@ -2274,15 +2259,19 @@ let selPoint=null; /* 最後にさわった場所 */
 function inRect(b, p, pad){ return p.x>=b.x-pad && p.x<=b.x+b.w+pad && p.y>=b.y-pad && p.y<=b.y+b.h+pad; }
 /* 上から順に、置いてあるもの全部 */
 function allItems(){
+  const ops=[...edState.ops].reverse().filter(o=>o.t!=='erase' && o.id).map(o=>({type:'op',o}));
   return [
     ...[...edState.comments].reverse().map(o=>({type:'comment',o})),
+    ...(edState.inkTop?ops:[]),
     ...[...edState.stamps].reverse().map(o=>({type:'stamp',o})),
-    ...[...edState.ops].reverse().filter(o=>o.t!=='erase' && o.id).map(o=>({type:'op',o})),
+    ...(edState.inkTop?[]:ops),
   ];
 }
+/* 傾けた画像も、見た目どおりの形で当たりを調べる */
+function stampHit(st, p){ const a=-(st.angle||0)*Math.PI/180, dx=p.x-st.x, dy=p.y-st.y; return inRect(stampMetrics(st, edCtx), { x:st.x+dx*Math.cos(a)-dy*Math.sin(a), y:st.y+dx*Math.sin(a)+dy*Math.cos(a) }, 8/view.scale); }
 function itemHit(it, p){
   if(it.type==='op') return hitOpBody(it.o, p);
-  return inRect(it.type==='stamp' ? stampMetrics(it.o, edCtx) : commentMetrics(it.o, edCtx), p, 8/view.scale);
+  return it.type==='stamp' ? stampHit(it.o, p) : inRect(commentMetrics(it.o, edCtx), p, 8/view.scale);
 }
 function selStack(){
   if(!selected) return [];
@@ -2327,19 +2316,21 @@ function updateSelBar(){
   if(selected.type==='stamp'){
     const target=edState.stamps.find(s=>s.id===selected.id);
     bar.innerHTML = `
-      <span class="small-note" style="color:#cfc7ba;flex:none;">${edState.ops.some(o=>o.aliasId===selected.id)?'🏷️ 別名':'✨ スタンプ'}</span>
+      <span class="small-note" style="color:#cfc7ba;flex:none;">${edState.ops.some(o=>o.aliasId===selected.id)?'🏷️ 別名':target?.type==='image'?'🖼️ 画像':'✨ スタンプ'}</span>
       <label>大きさ</label><button class="chip" id="selSmaller"><b>－</b></button>
       <button class="chip" id="selBigger"><b>＋</b></button>
       <label>回転</label><button class="chip" id="selRotL">↶</button>
       <button class="chip" id="selRotR">↷</button>
       ${opacitySliderHtml(target)}
       ${switchBtnHtml()}
+      ${edState.stamps.length>1?'<button class="chip" id="selFront">⬆️ 前へ</button><button class="chip" id="selBack">⬇️ 後ろへ</button>':''}
       <button class="chip" id="selDuplicate">⧉ 複製</button>
-      ${target?.type==='image'?(target?.paste?'<button class="chip" id="selPasteAdjust">✨ ふち・影</button>':''):'<button class="chip" id="selEditStamp">✏️ 文字/色</button>'}
+      ${target?.type==='image'?(target?.paste?'<button class="chip" id="selPasteAdjust">📸 ふち・影・日付</button>':''):'<button class="chip" id="selEditStamp">✏️ 文字/色</button>'}
       <button class="chip" id="selDelete" style="background:#a5504a;border-color:#a5504a;">🗑️ 削除</button>
     `;
     if(document.getElementById('selEditStamp')) document.getElementById('selEditStamp').onclick = ()=> openStampEditModal(selected.id);
     if(document.getElementById('selPasteAdjust')) document.getElementById('selPasteAdjust').onclick = ()=> openPasteAdjust(selected.id);
+    if(document.getElementById('selFront')){ document.getElementById('selFront').onclick=()=>moveLayer(1); document.getElementById('selBack').onclick=()=>moveLayer(-1); }
     document.getElementById('selRotL').onclick=()=>rotateSelected(-15);
     document.getElementById('selRotR').onclick=()=>rotateSelected(15);
     document.getElementById('selDuplicate').onclick=()=>duplicateSelected();
@@ -2546,9 +2537,7 @@ function openCommentModal(id, placeAt, win){
 /* ---------- ヒットテスト ---------- */
 function hitStamp(x,y){
   for(let i=edState.stamps.length-1;i>=0;i--){
-    const m = stampMetrics(edState.stamps[i], edCtx);
-    const pad = 8/view.scale;
-    if(x>=m.x-pad && x<=m.x+m.w+pad && y>=m.y-pad && y<=m.y+m.h+pad) return edState.stamps[i];
+    if(stampHit(edState.stamps[i], {x,y})) return edState.stamps[i];
   }
   return null;
 }
@@ -2847,7 +2836,7 @@ edCanvas.addEventListener('pointerdown', (e)=>{
   if(pointers.size===2){
     /* ピンチ開始：描き途中は取り消す */
     cancelActiveStroke();
-    dragTarget = null; panStart = null;
+    dragTarget = null; panStart = null; if(selDrag){ if(selDrag.check) scheduleProjectSave(); selDrag=null; }
     if(opDrag){ if(opDrag.check) scheduleProjectSave(); opDrag=null; }
     const pts = [...pointers.values()];
     pinchStart = {
@@ -2863,6 +2852,7 @@ edCanvas.addEventListener('pointerdown', (e)=>{
   const ip = screenToImg(sp.x, sp.y);
 
   if(tool==='move'){
+    const sh = hitSelHandle(ip); if(sh){ startSelDrag(sh, ip); return; }
     /* 選択中の線・隠しパーツのつまみ／本体を優先 */
     const selOp = selected?.type==='op' ? getOpById(selected.id) : null;
     if(selOp){
@@ -2874,8 +2864,9 @@ edCanvas.addEventListener('pointerdown', (e)=>{
       const it=allItems().find(i=>i.type===selected.type && i.o.id===selected.id);
       if(it && itemHit(it, ip)){ dragTarget={ type:it.type, id:it.o.id, dx:ip.x-it.o.x, dy:ip.y-it.o.y, moved:false }; return; }
     }
-    const st = hitStamp(ip.x, ip.y);
-    const cm = st? null : hitCommentAt(ip.x, ip.y);
+    const cm = hitCommentAt(ip.x, ip.y);
+    /* 描いた線が画像より上にある時は、線を先に選ぶ */
+    const st = cm || (edState.inkTop && hitOpAt(ip)) ? null : hitStamp(ip.x, ip.y);
     if(selOp && (selected.pin || (!st && !cm)) && hitOpBody(selOp, ip)){
       opDrag={ mode:'move', orig:clone(selOp), origComment:linkedCommentCopy(selOp), origAlias:linkedAliasCopy(selOp), start:ip }; return;
     }
@@ -2972,6 +2963,7 @@ edCanvas.addEventListener('pointermove', (e)=>{
   const sp = holderPos(e);
   const ip = screenToImg(sp.x, sp.y);
 
+  if(selDrag){ moveSelDrag(ip); return; }
   if((opDrag && opDrag.mode==='move') || dragTarget) selPoint = ip;
   if(opDrag){
     if(!opDrag.check){
@@ -3070,6 +3062,8 @@ function endPointer(e){
       selected = hit ? { type:'op', id:hit.id } : null;
       updateSelBar(); requestRender();
     }
+    if(selDrag){ if(selDrag.check) scheduleProjectSave(); selDrag=null; }
+    if(dragTarget?.moved) scheduleProjectSave();
     const dragged = !!(dragTarget || wasOpDrag);
     panStart = null; dragTarget = null;
     if(dragged && selected && edState) updateSelBar(); /* 動かした先の重なりに合わせる */
@@ -3090,7 +3084,7 @@ document.addEventListener('visibilitychange', ()=>{
       edState.ops.push({ t:'erase', width:activeStroke.width, points:activeStroke.points });
       activeStroke=null; lastEraserPt=null;
     }
-    panStart=null; dragTarget=null; opDrag=null;
+    panStart=null; dragTarget=null; opDrag=null; selDrag=null;
     requestRender();
   }
 });
@@ -3301,7 +3295,6 @@ function findNameMatches(data, names){
   return results;
 }
 async function runAutoDetect(){
-  if(appData.editorPrefs?.editOnly) return; /* 加工だけモード中は名前を探さない */
   const activeNames = appData.names.filter(n=>n.enabled!==false);
   if(appData.names.length===0){
     toast('名前が未登録だから自動検出はスキップしたよ');
@@ -3354,9 +3347,12 @@ async function runAutoDetect(){
 }
 
 /* ---------- 編集画面の開閉 ---------- */
-async function openEditor(dataUrl, restoredState){
+async function openEditor(dataUrl, restoredState, mode='hide'){
   const img = new Image();
   await new Promise((res, rej)=>{ img.onload=res; img.onerror=rej; img.src=dataUrl; });
+  clearTimeout(projectSaveTimer);
+  edMode = mode; sceneSig='';
+  document.getElementById('decoToolBtn').style.display = mode==='deco' ? '' : 'none';
   baseImg = img;
   baseDataUrl = dataUrl;
   Object.keys(effectCache).forEach(k=>delete effectCache[k]);
@@ -3367,7 +3363,7 @@ async function openEditor(dataUrl, restoredState){
   scratchCanvas.width = img.naturalWidth; scratchCanvas.height = img.naturalHeight;
   scratchCtx = scratchCanvas.getContext('2d');
   edState = migrateState(restoredState);
-  undoStack=[]; redoStack=[]; updateHistoryButtons();
+  undoStack=[]; redoStack=[]; updateHistoryButtons(); updateInkButtons();
   selected = null; updateSelBar();
   stampChoice = null;
   document.getElementById('editor').classList.add('open');
@@ -3393,7 +3389,7 @@ function closeEditor(){
 document.getElementById('edClose').addEventListener('click', ()=>{
   const m = showModal(`
     <h3>編集をやめる？</h3>
-    <p style="font-size:.9rem;line-height:1.7;">「続きを残して閉じる」なら、最初の画面の「前回の続きから」でいつでも再開できるよ</p>
+    <p style="font-size:.9rem;line-height:1.7;">「続きを残して閉じる」なら、最初の画面からいつでも続きを再開できるよ</p>
     <div class="modal-actions">
       <button class="btn btn-outline" id="clCancel">キャンセル</button>
       <button class="btn btn-danger" id="clDiscard">編集を捨てて閉じる</button>
@@ -3419,11 +3415,8 @@ document.getElementById('edDone').addEventListener('click', ()=>{
   const tmp = document.createElement('canvas');
   tmp.width = baseImg.naturalWidth; tmp.height = baseImg.naturalHeight;
   const tctx = tmp.getContext('2d');
-  tctx.drawImage(baseImg, 0, 0);
-  tctx.drawImage(overlayCanvas, 0, 0);
-  edState.stamps.forEach(st=> drawStamp(tctx, st));
-  edState.comments.forEach(c=> drawComment(tctx, c));
-  showResultModal(tmp, 'namehide_'+Date.now()+'.png');
+  paintLayers(tctx, ()=>tctx.drawImage(overlayCanvas, 0, 0), true);
+  showResultModal(tmp, (edMode==='deco'?'deco_':'namehide_')+Date.now()+'.png');
 });
 
 /* ---------- 画像選択 ---------- */
@@ -3444,32 +3437,33 @@ function openProjectDb(){
     req.onerror = ()=>reject(req.error);
   });
 }
-async function putProject(value){
+const slotOf=()=> edMode==='deco' ? 'deco' : 'current';
+async function putProject(value, slot=slotOf()){
   try{
     const db = await openProjectDb();
     await new Promise((resolve,reject)=>{
       const tx = db.transaction('projects','readwrite');
-      tx.objectStore('projects').put(value,'current');
+      tx.objectStore('projects').put(value,slot);
       tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error);
     });
   }catch(e){ console.warn('project save failed', e); }
 }
-async function getProject(){
+async function getProject(slot='current'){
   try{
     const db = await openProjectDb();
     return await new Promise((resolve,reject)=>{
       const tx = db.transaction('projects','readonly');
-      const req = tx.objectStore('projects').get('current');
+      const req = tx.objectStore('projects').get(slot);
       req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
     });
   }catch(e){ return null; }
 }
-async function clearProject(){
+async function clearProject(slot=slotOf()){
   try{
     const db = await openProjectDb();
     await new Promise((resolve,reject)=>{
       const tx=db.transaction('projects','readwrite');
-      tx.objectStore('projects').delete('current');
+      tx.objectStore('projects').delete(slot);
       tx.oncomplete=resolve; tx.onerror=()=>reject(tx.error);
     });
   }catch(e){}
@@ -3477,55 +3471,57 @@ async function clearProject(){
 let projectSaveTimer = null;
 function scheduleProjectSave(){
   clearTimeout(projectSaveTimer);
+  sceneTouched();
   projectSaveTimer = setTimeout(()=>{
     if(!baseDataUrl || !edState) return;
     putProject({ imageDataUrl: baseDataUrl, state: cloneState(edState), savedAt: Date.now() });
   }, 800);
 }
-/* 最初の画面の「前回の続きから」 */
+/* 最初の画面の「続きから」（名前隠しとデコるで別々） */
+const RESUME_UI=[['current','resumeCard','resumeThumb','resumeTime','resumeBtn','resumeDel'],['deco','decoResume','decoResumeThumb','decoResumeTime','decoResumeBtn','decoResumeDel']];
 async function updateResumeCard(){
-  const saved=await getProject(), has=!!saved?.imageDataUrl, th=document.getElementById('resumeThumb');
-  document.getElementById('resumeCard').style.display = has ? 'flex' : 'none';
-  if(!has){ th.removeAttribute('src'); return; }
-  th.src=saved.imageDataUrl;
-  const d=new Date(saved.savedAt||Date.now());
-  document.getElementById('resumeTime').textContent=`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')} の編集`;
+  for(const [slot,card,thumb,time] of RESUME_UI){
+    const saved=await getProject(slot), has=!!saved?.imageDataUrl, th=document.getElementById(thumb);
+    document.getElementById(card).style.display = has ? 'flex' : 'none';
+    if(!has){ th.removeAttribute('src'); continue; }
+    th.src=saved.state?.stamps?.[0]?.paste?.orig || saved.imageDataUrl;
+    const d=new Date(saved.savedAt||Date.now());
+    document.getElementById(time).textContent=`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')} の編集`;
+  }
 }
-async function resumeProject(){
-  const saved=await getProject();
+async function resumeProject(slot='current'){
+  const saved=await getProject(slot);
   if(!saved?.imageDataUrl){ toast('続きが見つからなかったよ'); updateResumeCard(); return; }
   try{
-    await openEditor(saved.imageDataUrl, migrateState(saved.state));
+    await openEditor(saved.imageDataUrl, migrateState(saved.state), slot==='deco'?'deco':'hide');
     toast('前回の続きから再開したよ');
   }catch(e){ console.warn(e); toast('復元に失敗しちゃった…'); }
 }
-document.getElementById('resumeBtn').addEventListener('click', resumeProject);
-document.getElementById('resumeDel').addEventListener('click', async ()=>{
-  if(!await confirmModal('前回の続きを消す？ 消すと元に戻せないよ','消す')) return;
-  await clearProject(); await updateResumeCard(); toast('続きを消したよ');
+RESUME_UI.forEach(([slot,,,,go,del])=>{
+  document.getElementById(go).addEventListener('click', ()=>resumeProject(slot));
+  document.getElementById(del).addEventListener('click', async ()=>{
+    if(!await confirmModal('前回の続きを消す？ 消すと元に戻せないよ','消す')) return;
+    await clearProject(slot); await updateResumeCard(); toast('続きを消したよ');
+  });
 });
 updateResumeCard();
-/* 前回の続きから復元 */
+/* 開いた時：いちばん新しい続きを再開するか聞く */
 (async()=>{
-  const saved = await getProject();
-  if(saved?.imageDataUrl){
-    const m = showModal(`
+  const list=(await Promise.all(['current','deco'].map(async slot=>({ slot, p:await getProject(slot) })))).filter(x=>x.p?.imageDataUrl).sort((a,b)=>(b.p.savedAt||0)-(a.p.savedAt||0));
+  if(!list.length || editorOpen()) return;
+  const { slot }=list[0];
+  const m = showModal(`
       <h3>前回の続きがあるよ</h3>
-      <p style="font-size:.9rem;line-height:1.7;">前回編集していたスクショが残ってるよ。続きから再開する？</p>
+      <p style="font-size:.9rem;line-height:1.7;">${slot==='deco'?'「デコる」の作りかけ':'「名前隠し」で編集していた画像'}が残ってるよ。続きから再開する？</p>
       <div class="modal-actions">
-        <button class="btn btn-outline" id="rsNo">最初から</button>
+        <button class="btn btn-outline" id="rsNo">続きを消す</button>
+        <button class="btn btn-outline" id="rsLater">あとで</button>
         <button class="btn btn-primary" id="rsYes">続きから再開</button>
       </div>
     `);
-    document.getElementById('rsNo').onclick=async ()=>{ m.close(); await clearProject(); updateResumeCard(); };
-    document.getElementById('rsYes').onclick=async ()=>{
-      m.close();
-      try{
-        await openEditor(saved.imageDataUrl, migrateState(saved.state));
-        toast('前回の続きから再開したよ');
-      }catch(e){ console.warn(e); toast('復元に失敗しちゃった…'); }
-    };
-  }
+  document.getElementById('rsNo').onclick=async ()=>{ m.close(); await clearProject(slot); updateResumeCard(); };
+  document.getElementById('rsLater').onclick=()=>m.close();
+  document.getElementById('rsYes').onclick=()=>{ m.close(); if(slot==='deco') document.querySelector('.tab-btn[data-tab=deco]').click(); resumeProject(slot); };
 })();
 
 /* ==================== ウォーターマーク（複数レイヤー対応） ==================== */
@@ -3553,7 +3549,9 @@ setupDropzone('dropzoneWm','fileWm', async (file)=>{
   let src=null;
   try{ src = await readPhoto(file); }catch(e){ console.warn(e); toast('画像を読み込めなかったよ'); }
   document.getElementById('fileWm').value='';
-  if(!src) return;
+  if(src) loadWmSrc(src);
+});
+function loadWmSrc(src, done){
     const img = new Image();
     img.onload = ()=>{
       wmImg = img;
@@ -3564,10 +3562,10 @@ setupDropzone('dropzoneWm','fileWm', async (file)=>{
       document.getElementById('wmEditArea').style.display='block';
       renderWmLayerCards();
       drawWmScene();
-      toast('画像を読み込んだよ');
+      toast('画像を読み込んだよ'); done?.();
     };
     img.src = src;
-});
+}
 
 /* focus：指の位置など、拡大しても動かしたくない画面上の点（clientX/Y） */
 function setWmZoom(z, focus){
@@ -4266,7 +4264,7 @@ document.getElementById('importFile').addEventListener('change', async e=>{
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(incoming));
     appData = loadData();
-    appData.editorPrefs = Object.assign({ brushRuler:false, mosaicRuler:false, brushOpacity:100, shapeDash:false, shapeFill:false, editOnly:false, brushOutline:'', mosaicMode:'line' }, appData.editorPrefs||{});
+    appData.editorPrefs = Object.assign({ brushRuler:false, mosaicRuler:false, brushOpacity:100, shapeDash:false, shapeFill:false, brushOutline:'', mosaicMode:'line' }, appData.editorPrefs||{});
     if(!saveData()) throw new Error('save');
   }catch(err){
     if(backup) localStorage.setItem(STORAGE_KEY, backup);
@@ -4278,9 +4276,9 @@ document.getElementById('importFile').addEventListener('change', async e=>{
   }
   if(Array.isArray(data.frames)){ for(const f of data.frames){ if(f?.id && f.src) await stampTx('readwrite', st=>st.put({ id:'frame-'+f.id, src:f.src })).catch(()=>{}); } }
   await hydrateStamps();
-  colOpt=Object.assign({}, COL_DEFAULT, appData.colPrefs||{}); colFillInputs(); await loadColFrames();
+  decoOpt=Object.assign({}, DECO_DEFAULT, appData.decoPrefs||{}); fillDeco(); await loadColFrames();
   await loadWmImages();
-  renderNameList(); renderPresetList(); renderWmImgGrid(); updateRulerButtons(); updateShapeButtons(); updateEditOnlyUi(); updateOutlineButton(); updateMosaicModeUi();
+  renderNameList(); renderPresetList(); renderWmImgGrid(); updateRulerButtons(); updateShapeButtons(); updateOutlineButton(); updateMosaicModeUi();
   syncAutoHideWithTop(); setBrushOpacity(appData.editorPrefs.brushOpacity,false);
   toast('バックアップを読み込んだよ');
 });
@@ -4843,6 +4841,10 @@ document.getElementById('stitchToEditor').addEventListener('click', async ()=>{
     await openEditor(out.toDataURL('image/png'), null);
   }catch(e){ toast('編集画面を開けなかったよ…'); }
 });
+document.getElementById('stitchToDeco').addEventListener('click', async ()=>{
+  const out = stitchOutputCanvas(); if(!out || !await okToReplaceDeco()) return;
+  try{ await openEditor(out.toDataURL('image/png'), { ...freshState(), inkTop:true }, 'deco'); scheduleProjectSave(); }catch(e){ toast('編集画面を開けなかったよ…'); }
+});
 document.getElementById('stitchClear').addEventListener('click', async ()=>{
   if(!stitchItems.length) return;
   const ok = await confirmModal('選んだ画像とつなぎ方を全部リセットする？（元の画像は消えないよ）', 'リセット');
@@ -4863,6 +4865,8 @@ const PASTE_DEFAULTS = { feather:25, radius:15, shadow:false, opacity:1 };
 function pasteShadowPad(m){ const blur=Math.max(6,m*.06), off=Math.max(2,m*.025); return Math.ceil(blur*1.6+off); }
 /* 切り抜いた画像に、ふちぼかし・角丸・影をつけたキャンバスを作る */
 function bakePaste(src, opt){
+  if(opt.photo || opt.dOn) src = makePhoto(src, opt);
+  if(!opt.feather && !opt.radius && !opt.shadow) return src;
   const w = src.width, h = src.height, m = Math.min(w,h);
   const r = Math.min(m/2, (opt.radius||0)/100 * m/2);
   const f = Math.max(0, (opt.feather||0)/100 * m*.3);
@@ -4896,8 +4900,8 @@ function bakePaste(src, opt){
   ox2.drawImage(body, pad, pad);
   return out;
 }
-function canvasFromImage(img, sx, sy, sw, sh){
-  const sc = Math.min(1, PASTE_MAX_SIDE/Math.max(sw,sh));
+function canvasFromImage(img, sx, sy, sw, sh, maxSide=PASTE_MAX_SIDE){
+  const sc = Math.min(1, maxSide/Math.max(sw,sh));
   const c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(sw*sc)); c.height = Math.max(1, Math.round(sh*sc));
   const x = c.getContext('2d'); x.imageSmoothingQuality='high';
@@ -4906,35 +4910,36 @@ function canvasFromImage(img, sx, sy, sw, sh){
 }
 
 /* 貼る画像の調整画面。crop=trueなら切り抜きから。onDone(croppedCanvas, opt, registerFlag) */
-function openPasteModal({ img, crop=true, opt, isNew=true, onDone }){
-  const o = { ...PASTE_DEFAULTS, ...(opt||{}) };
+function openPasteModal({ img, crop=true, opt, isNew=true, base=false, showAll=false, onDone }){
+  const o = { ...PASTE_DEFAULTS, ...PHOTO_DEFAULTS, dVal:todayStr(), ...(opt||{}) };
   const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
   const cr = { x0:0, y0:0, x1:W, y1:H };
   const m = showModal(`
-    <h3>${isNew?'📎 画像を貼る':'✨ ふち・影・透明度を調整'}</h3>
+    <h3>${base?'📸 写真風にする':isNew?'📎 画像を貼る':'📸 ふち・影・日付を調整'}</h3>
     ${crop?`<p class="small-note" style="margin:0 0 6px;">枠の辺や角をドラッグして、貼りたい部分を選んでね（枠の中をドラッグすると移動できるよ）</p>
     <div style="text-align:center;background:#e8e2d5;border-radius:10px;padding:6px;">
       <canvas id="pcCrop" style="max-width:100%;max-height:40vh;width:auto;height:auto;touch-action:none;display:inline-block;vertical-align:top;"></canvas>
     </div>`:''}
+    ${photoFormHtml(o, showAll)}
     <label style="margin-top:10px;">ふちぼかし <span id="pcFeatherV" class="small-note"></span></label>
     <input type="range" id="pcFeather" min="0" max="100" value="${o.feather}">
     <label>角丸 <span id="pcRadiusV" class="small-note"></span></label>
     <input type="range" id="pcRadius" min="0" max="100" value="${o.radius}">
-    <label>透明度 <span id="pcOpacityV" class="small-note"></span></label>
-    <input type="range" id="pcOpacity" min="10" max="100" value="${Math.round(itemOpacity(o)*100)}">
-    <label style="display:flex;align-items:center;gap:8px;margin-top:8px;cursor:pointer;">
+    <label${base?' style="display:none;"':''}>透明度 <span id="pcOpacityV" class="small-note"></span></label>
+    <input${base?' style="display:none;"':''} type="range" id="pcOpacity" min="10" max="100" value="${Math.round(itemOpacity(o)*100)}">
+    <label style="display:${base?'none':'flex'};align-items:center;gap:8px;margin-top:8px;cursor:pointer;">
       <input type="checkbox" id="pcShadow" ${o.shadow?'checked':''} style="width:auto;margin:0;"> ふわっと影をつける
     </label>
     <label style="margin-top:10px;">できあがり</label>
     <div style="text-align:center;border-radius:10px;padding:8px;background-color:#fff;background-image:linear-gradient(45deg,#eee 25%,transparent 25%,transparent 75%,#eee 75%),linear-gradient(45deg,#eee 25%,transparent 25%,transparent 75%,#eee 75%);background-size:14px 14px;background-position:0 0,7px 7px;">
       <canvas id="pcPreview" style="max-width:100%;max-height:22vh;width:auto;height:auto;display:inline-block;"></canvas>
     </div>
-    ${isNew?`<label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;">
+    ${isNew&&!base?`<label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;">
       <input type="checkbox" id="pcRegister" style="width:auto;margin:0;"> マイスタンプにも登録する
     </label>`:''}
     <div class="modal-actions">
       <button class="btn btn-outline" id="pcCancel">キャンセル</button>
-      <button class="btn btn-primary" id="pcOk">${isNew?'貼る':'決定'}</button>
+      <button class="btn btn-primary" id="pcOk">${isNew&&!base?'貼る':'決定'}</button>
     </div>
   `);
   const cropCv = document.getElementById('pcCrop');
@@ -4943,6 +4948,7 @@ function openPasteModal({ img, crop=true, opt, isNew=true, onDone }){
   const ds = Math.min(1, 900/Math.max(W,H));
   if(cropCv){ cropCv.width = Math.max(1,Math.round(W*ds)); cropCv.height = Math.max(1,Math.round(H*ds)); }
   const readOpt = ()=>({
+    ...readPhotoForm(),
     feather:+document.getElementById('pcFeather').value,
     radius:+document.getElementById('pcRadius').value,
     shadow:document.getElementById('pcShadow').checked,
@@ -4964,7 +4970,7 @@ function openPasteModal({ img, crop=true, opt, isNew=true, onDone }){
     [[x0,y0],[x1,y0],[x0,y1],[x1,y1]].forEach(([a,b])=>{ x.beginPath(); x.arc(a,b,hs,0,Math.PI*2); x.fill(); x.strokeStyle='#fff'; x.lineWidth=lw; x.stroke(); });
   };
   let previewTimer=null;
-  const cropped = ()=> canvasFromImage(img, cr.x0, cr.y0, Math.max(1,cr.x1-cr.x0), Math.max(1,cr.y1-cr.y0));
+  const cropped = ()=> canvasFromImage(img, cr.x0, cr.y0, Math.max(1,cr.x1-cr.x0), Math.max(1,cr.y1-cr.y0), base?2600:undefined);
   const drawPreview = ()=>{
     clearTimeout(previewTimer);
     previewTimer = setTimeout(()=>{
@@ -5029,23 +5035,26 @@ function openPasteModal({ img, crop=true, opt, isNew=true, onDone }){
     cropCv.addEventListener('pointerup', end);
     cropCv.addEventListener('pointercancel', end);
   }
-  drawCrop(); drawPreview();
+  drawCrop(); drawPreview(); bindPhotoForm(drawPreview);
   document.getElementById('pcCancel').onclick=()=>{ clearTimeout(previewTimer); m.close(); };
-  document.getElementById('pcOk').onclick=()=>{
-    clearTimeout(previewTimer);
+  document.getElementById('pcOk').onclick=async ()=>{
     const op = readOpt();
+    if(op.dOn) await photoFont(op);
+    if(!document.getElementById('pcOk')) return;
+    clearTimeout(previewTimer);
+    const all = !!document.getElementById('ppAll')?.checked;
     const reg = !!document.getElementById('pcRegister')?.checked;
     const c = cropped();
     m.close();
-    onDone(c, op, reg);
+    onDone(c, op, reg, all);
   };
 }
 
 /* 貼った画像をスタンプとして置く（元の切り抜きと設定も持たせて、あとから調整できるように） */
 function placePastedStamp(croppedCanvas, opt, register){
   const baked = bakePaste(croppedCanvas, opt);
-  const src = baked.toDataURL('image/png');
-  const orig = croppedCanvas.toDataURL('image/png');
+  const src = canvasSrc(baked);
+  const orig = canvasSrc(croppedCanvas);
   checkpoint();
   const holderW = edHolder.clientWidth, holderH = edHolder.clientHeight;
   const center = screenToImg(holderW/2, holderH/2);
@@ -5069,10 +5078,11 @@ function placePastedStamp(croppedCanvas, opt, register){
 }
 document.getElementById('pasteImageBtn').addEventListener('click', ()=>document.getElementById('pasteImageInput').click());
 document.getElementById('pasteImageInput').addEventListener('change', async e=>{
-  const file = e.target.files?.[0]; e.target.value=''; if(!file) return;
+  const files = [...(e.target.files||[])], file = files[0]; e.target.value=''; if(!file) return;
+  if(files.length>1){ placePhotos(await filesToCanvases(files), lastPhotoStyle()); return; }
   try{
     const { img, url } = await loadImageFromFile(file);
-    openPasteModal({ img, crop:true, isNew:true, onDone:(c,op,reg)=>{ placePastedStamp(c,op,reg); URL.revokeObjectURL(url); } });
+    openPasteModal({ img, crop:true, isNew:true, opt: edMode==='deco' ? { feather:0, radius:0, ...lastPhotoStyle() } : undefined, onDone:(c,op,reg)=>{ placePastedStamp(c,op,reg); URL.revokeObjectURL(url); } });
   }catch(err){ toast('画像を読み込めなかったよ'); }
 });
 /* 選択バーの「ふち・影」からの調整 */
@@ -5081,20 +5091,19 @@ async function openPasteAdjust(id){
   if(!st?.paste?.orig) return;
   const img = await loadImage(st.paste.orig).catch(()=>null);
   if(!img){ toast('元の画像が読み込めなかったよ'); return; }
-  openPasteModal({ img, crop:false, isNew:false, opt:{ ...st.paste, opacity:itemOpacity(st) }, onDone:(c,op)=>{
+  openPasteModal({ img, crop:false, isNew:false, showAll:edState.stamps.filter(x=>x.paste?.orig).length>1, opt:{ ...st.paste, opacity:itemOpacity(st) }, onDone:(c,op,reg,all)=>{
     const baked = bakePaste(c, op);
     checkpoint();
     /* 影の有無で余白が変わるので、見た目の大きさがそろうように調整 */
-    const m0 = Math.min(c.width, c.height);
-    const oldW = c.width + (st.paste.shadow ? pasteShadowPad(m0)*2 : 0);
+    const oldW = pasteOuter(c.width, c.height, st.paste).w;
     const k = st.width / oldW; /* 元の画像1pxが、画面上で何pxか */
-    st.src = baked.toDataURL('image/png');
+    st.src = canvasSrc(baked);
     st.width = baked.width * k;
     st.height = baked.height * k;
     st.paste = { orig: st.paste.orig, ...op };
     st.opacity = op.opacity;
     requestRender(); scheduleProjectSave(); updateSelBar();
-    toast('調整したよ');
+    if(all) applyPhotoToAll(id, op).then(()=>toast('全部の画像にそろえたよ')); else toast('調整したよ');
   }});
 }
 
@@ -5519,6 +5528,7 @@ $c('cutStamp').addEventListener('click', async ()=>{
   if(n===cs.length) toast(`${n}個をマイスタンプに登録したよ。編集画面の「スタンプ」で使えるよ`);
   else if(n) toast(`${n}個だけ登録できたよ`);
 });
+$c('cutTray').addEventListener('click', async ()=>{ const cs=cutOutputs(); let last=null; for(const [i,c] of cs.entries()){ if(last && !await addToTray(last, cut.name+' '+i)) return; last=c; } if(last) goCollage(last, cs.length>1?cut.name+' '+cs.length:cut.name); });
 let cutPending=null;
 function placeCutouts(cs){
   const from=edState.stamps.length;
@@ -5529,17 +5539,18 @@ function placeCutouts(cs){
     add.forEach((s,i)=>{ const k=Math.min(1,cw*.8/s.width,chh*.8/s.height); s.width*=k; s.height*=k; s.x=cw*(i%col+.5); s.y=chh*(Math.floor(i/col)+.5); }); requestRender(); scheduleProjectSave(); }
 }
 $c('cutPlace').addEventListener('click', async ()=>{
-  const cs=cutOutputs(); if(!cs.length) return; const saved=await getProject();
+  const cs=cutOutputs(); if(!cs.length) return; const saved=await getProject('deco'), savedH=await getProject('current');
   const m=showModal(`<h3>どの画像に貼る？</h3><div style="display:flex;flex-direction:column;gap:8px;">
-    ${saved?.imageDataUrl?'<button class="btn btn-primary" id="cpResume">▶️ 前回の続きに貼る</button>':''}
+    ${saved?.imageDataUrl?'<button class="btn btn-primary" id="cpResume">▶️ 作りかけの「デコる」に貼る</button>':''}
+    ${savedH?.imageDataUrl?'<button class="btn btn-outline" id="cpResumeH">▶️ 名前隠しの続きに貼る</button>':''}
     <button class="btn ${saved?.imageDataUrl?'btn-outline':'btn-primary'}" id="cpNew">🖼️ 画像を選んで貼る</button><button class="btn btn-outline" id="cpNo">やめる</button></div>`);
   document.getElementById('cpNo').onclick=()=>m.close();
   document.getElementById('cpNew').onclick=()=>{ m.close(); cutPending=cs; $c('cutPlaceFile').click(); };
-  if(document.getElementById('cpResume')) document.getElementById('cpResume').onclick=async()=>{ m.close(); await resumeProject(); if(edState) placeCutouts(cs); };
+  [['cpResume','deco'],['cpResumeH','current']].forEach(([id,sl])=>{ const b=document.getElementById(id); if(b) b.onclick=async()=>{ m.close(); await resumeProject(sl); if(edState) placeCutouts(cs); }; });
 });
 $c('cutPlaceFile').addEventListener('change', async e=>{
   const f=e.target.files?.[0]; e.target.value=''; const cs=cutPending; cutPending=null; if(!f||!cs) return;
-  try{ const src=await readPhoto(f); if(!src) return; await openEditor(src,null); if(edState) placeCutouts(cs); }catch(err){ console.warn(err); toast('画像を開けなかったよ'); }
+  try{ const src=await readPhoto(f); if(!src || !await okToReplaceDeco()) return; await openEditor(src,{ ...freshState(), inkTop:true },'deco'); if(edState) placeCutouts(cs); }catch(err){ console.warn(err); toast('画像を開けなかったよ'); }
 });
 /* ---- 読み込み・貼り付け ---- */
 setupDropzone('dropzoneCut','fileCut', async f=>{ await loadCutImage(f); $c('fileCut').value=''; });
@@ -5567,292 +5578,414 @@ $c('cutReset').addEventListener('click', async()=>{
   cut.img.data.set(cut.orig); cut.hist=[]; cut.wand=null; cutPieces=[]; cutLabels=null; $c('cutUndo').disabled=true; $c('cutGapRow').style.display='none'; setCutTool('wand'); cutChanged();
 });
 
-/* ==================== 🎀 コラージュ・フレーム ==================== */
-const COL_MAX=9, COL_IMG_MAX=1800;
+/* ==================== 🎨 デコる（台紙・コラージュ・フレーム・日付・置き場） ==================== */
+const COL_MAX=9, TRAY_MAX=30;
 const COL_SIZES={ square:[2000,2000], tall:[1800,2400], wide:[2400,1800] };
-const COL_DEFAULT={ layout:'grid', size:'tall', v:0, gap:14, radius:12, bg:'#fff4f1', bgKind:'plain', frame:'none', frameColor:'#ffb5af', frameSize:40,
-  capMode:'none', capPos:'bottom', dateFmt:'dot', dateFont:"'Dancing Script', cursive", textFont:DEFAULT_COMMENT_FONT, capColor:'#7a5a50', capOutline:'none', capSize:50 };
-let colOpt=Object.assign({}, COL_DEFAULT, appData.colPrefs||{});
-let colImgs=[], colSel=-1, colSwap=false, colReplace=-1, colCapXY={x:.5,y:.85}, colCapBox=null, colFrameImg=null;
 const colFrames=new Map(); /* id → 登録フレームの画像データ */
-const colCanvas=$c('colCanvas');
-let colSaveT=null;
-function colSavePrefs(){ clearTimeout(colSaveT); colSaveT=setTimeout(()=>{ appData.colPrefs={...colOpt}; saveData(); },400); }
+const DECO_DEFAULT={ size:'tall', bg:'#fff4f1', bgKind:'plain', style:'polaroid', date:false, frameColor:'#ffb5af', frameSize:40 };
+let decoOpt=Object.assign({}, DECO_DEFAULT, appData.decoPrefs||{});
+function saveDecoPrefs(){ appData.decoPrefs={...decoOpt}; saveData(); }
 function mixWhite(hex,t){ const n=parseInt(hex.slice(1),16), f=v=>Math.round(v+(255-v)*t); return `rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`; }
+function loadWithTimeout(ps){ return Promise.race([Promise.all(ps).catch(()=>{}), new Promise(r=>setTimeout(r,4000))]); }
+function makeCanvas(w,h){ const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w)); c.height=Math.max(1,Math.round(h)); return c; }
+/* 透明な所がなければ軽いJPEGにする */
+function canvasSrc(c){ const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data; for(let i=3;i<d.length;i+=4) if(d[i]<250) return c.toDataURL('image/png'); return c.toDataURL('image/jpeg',.93); }
 
-/* ---- 画像を入れる ---- */
-async function colAdd(files){
-  const list=[...files].filter(f=>f.type.startsWith('image/')||/\.(heic|heif)$/i.test(f.name||''));
-  let bad=0, over=0;
-  for(const f of list){
-    if(colReplace<0 && colImgs.length>=COL_MAX){ over++; continue; }
-    try{
-      const { img, url }=await loadImageFromFile(f);
-      const k=Math.min(1,COL_IMG_MAX/Math.max(img.naturalWidth,img.naturalHeight)), c=document.createElement('canvas');
-      c.width=Math.max(1,Math.round(img.naturalWidth*k)); c.height=Math.max(1,Math.round(img.naturalHeight*k));
-      const x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url);
-      const it={ c, z:1, ox:0, oy:0 };
-      if(colReplace>=0){ colImgs[colReplace]=it; colReplace=-1; break; } else colImgs.push(it);
-    }catch(e){ bad++; }
+/* ---- 日付 ---- */
+function todayStr(){ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function dateText(v,fmt){
+  const m=/^(\d+)-(\d+)-(\d+)$/.exec(v||''); if(!m) return '';
+  const y=m[1], mo=+m[2], d=+m[3], p=n=>String(n).padStart(2,'0'), en=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mo-1];
+  return ({ dot:`${y}.${p(mo)}.${p(d)}`, slash:`${y}/${p(mo)}/${p(d)}`, short:`'${y.slice(2)} ${mo} ${d}`, md:`${mo}/${d}`, en:`${en}${mo===5?'':'.'} ${d}, ${y}`, jp:`${y}年${mo}月${d}日` })[fmt] || `${y}.${p(mo)}.${p(d)}`;
+}
+const DATE_FMTS=[['dot','2026.12.24'],['short',"'26 12 24"],['slash','2026/12/24'],['md','12/24'],['en','Dec. 24, 2026'],['jp','2026年12月24日']];
+const DATE_STYLES={ film:{ label:'フィルム風', font:"'DotGothic16', sans-serif", color:'#ff9a3d', outline:'none' }, hand:{ label:'手書き風', font:"'Yomogi', cursive", color:'#7a5a50', outline:'white' }, script:{ label:'筆記体', font:"'Dancing Script', cursive", color:'#7a5a50', outline:'white' }, plain:{ label:'シンプル', font:"'Zen Kaku Gothic New', sans-serif", color:'#ffffff', outline:'dark' } };
+const optHtml=(list,v)=>list.map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${l}</option>`).join('');
+const styleList=()=>Object.entries(DATE_STYLES).map(([k,s])=>[k,s.label]);
+
+/* ---- 写真風のふち＋日付（貼る画像1枚ごと） ---- */
+const PHOTO_DEFAULTS={ photo:'', photoColor:'#ffffff', photoSize:50, dOn:false, dVal:'', dFmt:'dot', dStyle:'film', dPos:'photo-r', dSize:35, dColor:'#ff9a3d' };
+function photoPad(w,h,o){ if(!o.photo) return { b:0, bt:0 }; const m=Math.min(w,h), k=(o.photoSize??50)/50, b=Math.max(1,Math.round(m*.055*k)); return { b, bt:o.photo==='polaroid' ? Math.round(m*.13*k+m*.07) : b }; }
+/* ふち・影まで入れた、できあがりの大きさ */
+function pasteOuter(w,h,o){ const p=photoPad(w,h,o); w+=p.b*2; h+=p.b+p.bt; const s=o.shadow?pasteShadowPad(Math.min(w,h))*2:0; return { w:w+s, h:h+s }; }
+function makePhoto(src,o){
+  const w=src.width, h=src.height, p=photoPad(w,h,o), c=makeCanvas(w+p.b*2,h+p.b+p.bt), x=c.getContext('2d'), m=Math.min(w,h);
+  if(o.photo){ x.fillStyle=o.photoColor||'#fff'; x.fillRect(0,0,c.width,c.height); }
+  x.drawImage(src,p.b,p.b);
+  if(o.photo){ x.strokeStyle='rgba(60,45,35,.14)'; x.lineWidth=Math.max(1,m*.003); x.strokeRect(p.b,p.b,w,h); }
+  const t=o.dOn ? dateText(o.dVal||todayStr(),o.dFmt) : '';
+  if(t){
+    const st=DATE_STYLES[o.dStyle]||DATE_STYLES.film, inFrame=o.photo==='polaroid' && /^frame/.test(o.dPos);
+    let fs=m*(.025+.085*(o.dSize??35)/100); if(inFrame) fs=Math.min(fs,p.bt*.72);
+    x.font=`${fs}px ${st.font}`; const tw=x.measureText(t).width, maxW=w*.94; if(tw>maxW){ fs*=maxW/tw; x.font=`${fs}px ${st.font}`; }
+    const side=o.dPos.split('-')[1], gap=inFrame?m*.02:m*.045;
+    x.textAlign=side==='l'?'left':side==='c'?'center':'right';
+    const X=side==='l'?p.b+gap:side==='c'?c.width/2:p.b+w-gap;
+    x.textBaseline='middle'; const Y=inFrame ? p.b+h+p.bt/2 : p.b+h-gap-fs*.5;
+    x.fillStyle=o.dColor||st.color;
+    if(!inFrame){ x.shadowColor=o.dStyle==='film'?'rgba(150,45,0,.75)':'rgba(40,30,25,.55)'; x.shadowBlur=fs*.22; x.fillText(t,X,Y); }
+    x.fillText(t,X,Y);
   }
-  colReplace=-1;
-  if(over) toast(`入れられるのは${COL_MAX}枚までだよ。はじめの${COL_MAX}枚を入れたよ`); else if(bad) toast(`${bad}枚読み込めなかったよ`);
-  colRefresh();
+  return c;
 }
-/* ---- 並べ方（0〜1の割合で返す） ---- */
-function colRowsCells(rows){ return rows.flatMap((n,r)=>Array.from({length:n},(_,i)=>({ x:i/n, y:r/rows.length, w:1/n, h:1/rows.length }))); }
-const flipCells=(cs)=>cs.map(c=>({ x:c.y, y:c.x, w:c.h, h:c.w }));
-const COL_ROWS={ 1:[[1]], 2:[[1,1],[2]], 3:[[1,1,1],[3],[1,2],[2,1]], 4:[[2,2],[1,2,1],[1,3]], 5:[[2,3],[3,2],[1,2,2],[2,1,2]], 6:[[2,2,2],[3,3],[1,2,3]], 7:[[2,3,2],[3,4],[1,3,3]], 8:[[2,2,2,2],[3,2,3],[4,4]], 9:[[3,3,3],[2,3,4],[4,5]] };
-function colCells(n){
-  const o=colOpt, wide=o.size==='wide';
-  if(o.layout==='strip') return Array.from({length:n},(_,i)=>({ x:0,y:i/n,w:1,h:1/n }));
-  if(o.layout==='big' && n>1){
-    const m=n-1, split=m>5?2:1, big=n===2?.62:.62, small=[];
-    const per=split===2?[Math.ceil(m/2),m-Math.ceil(m/2)]:[m];
-    per.forEach((k,r)=>{ for(let i=0;i<k;i++) small.push({ x:i/k, y:big+(1-big)*r/per.length, w:1/k, h:(1-big)/per.length }); });
-    let cs=[{x:0,y:0,w:1,h:big},...small]; const v=(o.v+(wide?1:0))%4;
-    if(v===2) cs=cs.map(c=>({...c,y:1-c.y-c.h})); if(v===1) cs=flipCells(cs); if(v===3) cs=flipCells(cs).map(c=>({...c,x:1-c.x-c.w}));
-    return cs;
-  }
-  const opts=COL_ROWS[n]; let cs=colRowsCells(opts[(o.layout==='album'?0:o.v)%opts.length]);
-  if(wide) cs=flipCells(cs);
-  return cs;
+function photoFont(o){ if(!o?.dOn || !document.fonts) return Promise.resolve(); const st=DATE_STYLES[o.dStyle]||DATE_STYLES.film; return loadWithTimeout([document.fonts.load(`40px ${st.font}`, dateText(o.dVal||todayStr(),o.dFmt)||'0')]); }
+/* 貼る画像の調整画面に足す部分 */
+function photoFormHtml(o, showAll){
+  return `<div style="margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:12px;">
+    <label style="margin:0 0 4px;">📸 写真風のふち</label>
+    <div class="seg" id="ppKind">${[['','なし'],['even','白ふち'],['polaroid','チェキ風']].map(([k,l])=>`<button type="button" class="mini-btn ${o.photo===k?'on':''}" data-pp="${k}">${l}</button>`).join('')}</div>
+    <div class="cut-row" id="ppRow"><label>色</label><input type="color" id="ppColor" value="${o.photoColor}"><label>太さ</label><input type="range" id="ppSize" min="20" max="100" value="${o.photoSize}"></div>
+    <label style="display:flex;align-items:center;gap:8px;margin:10px 0 0;cursor:pointer;"><input type="checkbox" id="pdOn" ${o.dOn?'checked':''} style="width:auto;margin:0;"> 📅 日付を入れる</label>
+    <div id="pdBox">
+      <div class="col-f" style="margin-top:6px;"><div><label>日付</label><input type="date" class="date-in" id="pdVal" value="${o.dVal||todayStr()}"></div><div><label>書き方</label><select id="pdFmt">${optHtml(DATE_FMTS,o.dFmt)}</select></div></div>
+      <div class="col-f" style="margin-top:6px;"><div><label>文字</label><select id="pdStyle">${optHtml(styleList(),o.dStyle)}</select></div><div><label>場所</label><select id="pdPos">${optHtml([['photo-r','写真の右下'],['photo-l','写真の左下'],['frame-r','ふちの右下'],['frame-l','ふちの左下'],['frame-c','ふちの真ん中']],o.dPos)}</select></div></div>
+      <div class="cut-row"><label>色</label><input type="color" id="pdColor" value="${o.dColor}"><label>大きさ</label><input type="range" id="pdSize" min="0" max="100" value="${o.dSize}"></div>
+    </div>
+    ${showAll?`<label style="display:flex;align-items:center;gap:8px;margin:10px 0 0;cursor:pointer;"><input type="checkbox" id="ppAll" style="width:auto;margin:0;"> ほかの画像も全部、同じふち・日付にする</label>`:''}
+  </div>`;
 }
-function colSizePx(n){ if(colOpt.layout!=='strip') return COL_SIZES[colOpt.size]; const W=n>5?700:900; return [W, Math.round(W*.75*n+W*.12)]; }
-/* 毎回同じ結果になる、かんたんな乱数（アルバム風の傾き用） */
-function colRand(i){ const x=Math.sin((i+1)*127.1+colOpt.v*311.7)*43758.5453; return x-Math.floor(x); }
-/* ---- 日付・コメント ---- */
-function colDateText(){
-  const m=/^(\d+)-(\d+)-(\d+)$/.exec($c('colDate').value); if(!m) return '';
-  const [y,mo,d]=[m[1],+m[2],+m[3]], p=v=>String(v).padStart(2,'0'), en=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][mo-1];
-  return { dot:`${y}.${p(mo)}.${p(d)}`, slash:`${y}/${p(mo)}/${p(d)}`, md:`${mo}/${d}`, en:`${en}${mo===5?'':'.'} ${d}, ${y}`, jp:`${y}年${mo}月${d}日`, short:`'${y.slice(2)}.${mo}.${d}` }[colOpt.dateFmt];
+function readPhotoForm(){
+  return { photo:document.querySelector('#ppKind .on')?.dataset.pp||'', photoColor:$c('ppColor').value, photoSize:+$c('ppSize').value, dOn:$c('pdOn').checked, dVal:$c('pdVal').value||todayStr(), dFmt:$c('pdFmt').value, dStyle:$c('pdStyle').value, dPos:$c('pdPos').value, dSize:+$c('pdSize').value, dColor:$c('pdColor').value };
 }
-function colCaption(ctx,W){
-  const o=colOpt, base=W*(.022+.075*o.capSize/100), maxW=W*.86, out=[];
-  const add=(t,font,fs)=>{ ctx.font=`${fs}px ${font}`; t.split('\n').flatMap(l=>wrapCommentLine(ctx,l,maxW)).forEach(l=>out.push({ t:l, font, fs, w:ctx.measureText(l).width })); };
-  const text=$c('colText').value.trim(), date=colDateText();
-  if((o.capMode==='text'||o.capMode==='both') && text) add(text,o.textFont,base);
-  if((o.capMode==='date'||o.capMode==='both') && date) add(date,o.dateFont,o.capMode==='both'?base*.78:base);
-  if(!out.length) return null;
-  return { lines:out, h:out.reduce((a,l)=>a+l.fs*1.32,0), w:Math.max(...out.map(l=>l.w)) };
+function bindPhotoForm(redraw){
+  const ui=()=>{
+    const o=readPhotoForm(); $c('ppRow').style.display=o.photo?'':'none'; $c('pdBox').style.display=o.dOn?'':'none';
+    /* 「ふち」に入れられるのはチェキ風だけ */
+    [...$c('pdPos').options].forEach(q=>{ q.hidden=q.disabled=/^frame/.test(q.value) && o.photo!=='polaroid'; });
+    if($c('pdPos').selectedOptions[0]?.disabled) $c('pdPos').value='photo-r';
+  };
+  const go=()=>{ ui(); redraw(); photoFont(readPhotoForm()).then(()=>{ if($c('pdOn')) redraw(); }); };
+  $c('ppKind').addEventListener('click',e=>{ const b=e.target.closest('[data-pp]'); if(!b) return; const was=readPhotoForm().photo;
+    document.querySelectorAll('#ppKind [data-pp]').forEach(q=>q.classList.toggle('on',q===b));
+    if(!was && b.dataset.pp){ $c('pcFeather').value=0; $c('pcRadius').value=0; } go(); });
+  $c('pdStyle').addEventListener('change',()=>{ const s=$c('pdStyle').value; $c('pdColor').value=/^photo/.test($c('pdPos').value) && s!=='film' ? '#ffffff' : DATE_STYLES[s].color==='#ffffff' ? '#7a5a50' : DATE_STYLES[s].color; });
+  $c('pdPos').addEventListener('change',()=>{ if($c('pdStyle').value==='film') return; const f=/^frame/.test($c('pdPos').value), v=$c('pdColor').value; if(f&&v==='#ffffff') $c('pdColor').value='#7a5a50'; if(!f&&v==='#7a5a50') $c('pdColor').value='#ffffff'; });
+  ['ppColor','ppSize','pdOn','pdVal','pdFmt','pdStyle','pdPos','pdColor','pdSize'].forEach(id=>{ $c(id).addEventListener('input',go); $c(id).addEventListener('change',go); });
+  go();
 }
-/* ---- 飾り ---- */
-function colHeart(x,cx,cy,r){ x.beginPath(); x.moveTo(cx,cy+r*.9); x.bezierCurveTo(cx-r*1.5,cy-r*.1,cx-r*.8,cy-r*1.15,cx,cy-r*.35); x.bezierCurveTo(cx+r*.8,cy-r*1.15,cx+r*1.5,cy-r*.1,cx,cy+r*.9); x.fill(); }
-function colStar(x,cx,cy,r){ x.beginPath(); for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, q=i%2?r*.45:r; x[i?'lineTo':'moveTo'](cx+Math.cos(a)*q,cy+Math.sin(a)*q); } x.closePath(); x.fill(); x.lineJoin='round'; x.lineWidth=r*.25; x.strokeStyle=x.fillStyle; x.stroke(); }
+
+/* ---- 台紙 ---- */
+function paintPaper(x,W,H,bg,kind){
+  const S=Math.min(W,H), white=bg.toLowerCase()==='#ffffff'; x.fillStyle=bg; x.fillRect(0,0,W,H);
+  if(kind==='dot'){ const st=S/14; x.fillStyle=white?'#f3e6e2':mixWhite(bg,.6); for(let r=0,Y=st/2;Y<H+st;Y+=st*.87,r++) for(let X=r%2?st:st/2;X<W+st;X+=st){ x.beginPath(); x.arc(X,Y,st*.16,0,7); x.fill(); } }
+  if(kind==='check'){ const st=S/18; x.fillStyle=white?'rgba(240,170,170,.22)':'rgba(255,255,255,.45)'; for(let X=0;X<W;X+=st*2) x.fillRect(X,0,st,H); for(let Y=0;Y<H;Y+=st*2) x.fillRect(0,Y,W,st); }
+  if(kind==='stripe'){ const st=S/16; x.fillStyle=white?'rgba(240,170,170,.2)':'rgba(255,255,255,.42)'; for(let X=0;X<W;X+=st*2) x.fillRect(X,0,st,H); }
+}
+const PAPER_KINDS=[['plain','無地'],['dot','ドット'],['check','チェック'],['stripe','ストライプ']];
+let paperCache={ key:'', c:null };
+function drawBase(ctx){
+  const p=edState?.paper; if(!p){ ctx.drawImage(baseImg,0,0); return; }
+  const W=baseImg.naturalWidth, H=baseImg.naturalHeight, key=[p.bg,p.kind,W,H].join();
+  if(paperCache.key!==key){ const c=makeCanvas(W,H); paintPaper(c.getContext('2d'),W,H,p.bg,p.kind); paperCache={ key, c }; }
+  ctx.drawImage(paperCache.c,0,0);
+}
+
+/* ---- フレーム ---- */
+function decoHeart(x,cx,cy,r){ x.beginPath(); x.moveTo(cx,cy+r*.9); x.bezierCurveTo(cx-r*1.5,cy-r*.1,cx-r*.8,cy-r*1.15,cx,cy-r*.35); x.bezierCurveTo(cx+r*.8,cy-r*1.15,cx+r*1.5,cy-r*.1,cx,cy+r*.9); x.fill(); }
+function decoStar(x,cx,cy,r){ x.beginPath(); for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, q=i%2?r*.45:r; x[i?'lineTo':'moveTo'](cx+Math.cos(a)*q,cy+Math.sin(a)*q); } x.closePath(); x.fill(); x.lineJoin='round'; x.lineWidth=r*.25; x.strokeStyle=x.fillStyle; x.stroke(); }
 /* 四辺にそって等間隔に置く（角にも必ず1つ） */
-function colAround(W,H,inset,step,fn){
+function decoAround(W,H,inset,step,fn){
   const w=W-inset*2,h=H-inset*2,nx=Math.max(2,Math.round(w/step)),ny=Math.max(2,Math.round(h/step));
   for(let i=0;i<=nx;i++){ fn(inset+w*i/nx,inset,i); fn(inset+w*i/nx,H-inset,i+1); }
   for(let i=1;i<ny;i++){ fn(inset,inset+h*i/ny,i); fn(W-inset,inset+h*i/ny,i+1); }
 }
-function colBand(W,H){ return ['none','img'].includes(colOpt.frame) ? 0 : Math.min(W,H)*(.02+.085*colOpt.frameSize/100); }
-function colDrawFrame(x,W,H){
-  const o=colOpt, b=colBand(W,H), c=o.frameColor;
-  if(o.frame==='img'){ if(colFrameImg) x.drawImage(colFrameImg,0,0,W,H); return; }
-  if(!b) return;
+function paintFrame(x,W,H,f){
+  if(!f || f.kind==='none') return;
+  if(f.kind==='img'){ const im=getStampImage(f.src); if(im?.complete && im.naturalWidth) x.drawImage(im,0,0,W,H); return; }
+  const b=Math.min(W,H)*(.02+.085*f.size/100), c=f.color;
   x.save();
   const ring=()=>{ x.beginPath(); x.rect(0,0,W,H); x.rect(b,b,W-b*2,H-b*2); };
-  if(o.frame==='lace'){
+  if(f.kind==='photo'){ x.fillStyle=c; ring(); x.fill('evenodd'); x.strokeStyle='rgba(60,45,35,.14)'; x.lineWidth=Math.max(1,b*.03); x.strokeRect(b,b,W-b*2,H-b*2); }
+  else if(f.kind==='lace'){
     const r=b*.3; x.fillStyle=c; ring(); x.fill('evenodd');
-    const at=(fn)=>colAround(W,H,b,r*1.75,fn);
+    const at=fn=>decoAround(W,H,b,r*1.75,fn);
     at((X,Y)=>{ x.fillStyle=c; x.beginPath(); x.arc(X,Y,r,0,7); x.fill(); });
     at((X,Y)=>{ x.fillStyle=mixWhite(c,.8); x.beginPath(); x.arc(X,Y,r*.42,0,7); x.fill(); });
-    x.strokeStyle=mixWhite(c,.8); x.lineWidth=Math.max(2,b*.05); x.setLineDash([b*.16,b*.13]); x.strokeRect(b*.42,b*.42,W-b*.84,H-b*.84);
+    x.strokeStyle=mixWhite(c,.8); x.lineWidth=Math.max(1,b*.05); x.setLineDash([b*.16,b*.13]); x.strokeRect(b*.42,b*.42,W-b*.84,H-b*.84);
   } else {
     ring(); x.save(); x.clip('evenodd');
-    x.fillStyle=o.frame==='check'?'#fff':o.frame==='heart'?mixWhite(c,.72):c; x.fillRect(0,0,W,H);
-    if(o.frame==='check'){ const s=b/2.5; x.globalAlpha=.5; x.fillStyle=c; const nx=Math.round(W/s/2)*2+1, ny=Math.round(H/s/2)*2+1; for(let i=0;i<nx;i+=2) x.fillRect(W*i/nx,0,W/nx,H); for(let i=0;i<ny;i+=2) x.fillRect(0,H*i/ny,W,H/ny); x.globalAlpha=1; }
-    if(o.frame==='heart') colAround(W,H,b/2,b*.95,(X,Y,i)=>{ x.fillStyle=i%2?'#fff':c; colHeart(x,X,Y,b*.27); });
-    if(o.frame==='star') colAround(W,H,b/2,b*1.05,(X,Y,i)=>{ x.fillStyle=i%2?'#fff':mixWhite(c,.62); colStar(x,X,Y,b*(i%2?.27:.17)); });
+    x.fillStyle=f.kind==='check'?'#fff':f.kind==='heart'?mixWhite(c,.72):c; x.fillRect(0,0,W,H);
+    if(f.kind==='check'){ const s=b/2.5; x.globalAlpha=.5; x.fillStyle=c; const nx=Math.round(W/s/2)*2+1, ny=Math.round(H/s/2)*2+1; for(let i=0;i<nx;i+=2) x.fillRect(W*i/nx,0,W/nx,H); for(let i=0;i<ny;i+=2) x.fillRect(0,H*i/ny,W,H/ny); x.globalAlpha=1; }
+    if(f.kind==='heart') decoAround(W,H,b/2,b*.95,(X,Y,i)=>{ x.fillStyle=i%2?'#fff':c; decoHeart(x,X,Y,b*.27); });
+    if(f.kind==='star') decoAround(W,H,b/2,b*1.05,(X,Y,i)=>{ x.fillStyle=i%2?'#fff':mixWhite(c,.62); decoStar(x,X,Y,b*(i%2?.27:.17)); });
     x.restore();
-    x.strokeStyle=o.frame==='simple'?mixWhite(c,.75):c; x.lineWidth=Math.max(2,b*.07);
-    const q=o.frame==='simple'?b*.72:b; x.strokeRect(q,q,W-q*2,H-q*2);
+    x.strokeStyle=f.kind==='simple'?mixWhite(c,.75):c; x.lineWidth=Math.max(1,b*.07);
+    const q=f.kind==='simple'?b*.72:b; x.strokeRect(q,q,W-q*2,H-q*2);
   }
   x.restore();
 }
-/* ---- 全体を描く（W×Hはできあがりの大きさ） ---- */
-let colRects=[];
-function colMinZ(it,r){ const s=Math.max(r.w/it.c.width,r.h/it.c.height), f=Math.min(r.w/it.c.width,r.h/it.c.height); return f/s; }
-function colClamp(it,r){
-  it.z=Math.max(colMinZ(it,r),Math.min(6,it.z));
-  const s=Math.max(r.w/it.c.width,r.h/it.c.height)*it.z, mx=Math.max(0,(it.c.width*s-r.w)/2)/r.w, my=Math.max(0,(it.c.height*s-r.h)/2)/r.h;
-  it.ox=Math.max(-mx,Math.min(mx,it.ox)); it.oy=Math.max(-my,Math.min(my,it.oy)); return s;
+let frameCache={ key:'', c:null };
+function drawFrameLayer(ctx, exact){
+  const f=edState?.frame; if(!f || f.kind==='none') return;
+  const W=baseImg.naturalWidth, H=baseImg.naturalHeight;
+  if(exact || f.kind==='img'){ paintFrame(ctx,W,H,f); return; }
+  const key=[f.kind,f.color,f.size,W,H].join();
+  if(frameCache.key!==key){ const k=Math.min(1,1400/Math.max(W,H)), c=makeCanvas(W*k,H*k), x=c.getContext('2d'); x.scale(c.width/W,c.height/H); paintFrame(x,W,H,f); frameCache={ key, c }; }
+  ctx.drawImage(frameCache.c,0,0,W,H);
 }
-function colRender(x,W,H,preview){
-  const o=colOpt, n=colImgs.length, S=Math.min(W,H);
-  x.fillStyle=o.bg; x.fillRect(0,0,W,H);
-  if(o.bgKind==='dot'){ const st=S/14; x.fillStyle=mixWhite(o.bg,.6); if(o.bg.toLowerCase()==='#ffffff') x.fillStyle='#f3e6e2'; for(let r=0,Y=st/2;Y<H+st;Y+=st*.87,r++) for(let X=r%2?st:st/2;X<W+st;X+=st){ x.beginPath(); x.arc(X,Y,st*.16,0,7); x.fill(); } }
-  if(o.bgKind==='check'){ const st=S/18; x.fillStyle='rgba(255,255,255,.45)'; if(o.bg.toLowerCase()==='#ffffff') x.fillStyle='rgba(240,170,170,.22)'; for(let X=0;X<W;X+=st*2) x.fillRect(X,0,st,H); for(let Y=0;Y<H;Y+=st*2) x.fillRect(0,Y,W,st); }
-  const band=colBand(W,H), inset=band*(o.frame==='lace'?1.3:1), gap=S*.045*o.gap/50, cap=colCaption(x,W);
-  let L=inset+gap, T=inset+gap, w=W-L*2, h=H-T*2, capY=0;
-  if(cap && o.capPos!=='free'){ const ch=cap.h+S*.025; h-=ch; if(o.capPos==='top'){ capY=T; T+=ch; } else capY=T+h+S*.02; }
-  colRects=colCells(n).map((c,i)=>{
-    let r={ x:L+c.x*(w+gap), y:T+c.y*(h+gap), w:c.w*(w+gap)-gap, h:c.h*(h+gap)-gap, a:0, pol:0 };
-    if(o.layout==='album'){ const m=Math.min(r.w,r.h); r.a=(colRand(i)-.5)*.2; const k=.86, dx=(colRand(i+20)-.5)*m*.07, dy=(colRand(i+40)-.5)*m*.07; r={ ...r, x:r.x+r.w*(1-k)/2+dx, y:r.y+r.h*(1-k)/2+dy, w:r.w*k, h:r.h*k, pol:m*.045 }; }
-    return r;
-  });
-  colRects.forEach((r,i)=>{
-    const it=colImgs[i]; if(!it || r.w<4 || r.h<4) return;
-    const s=colClamp(it,r), rad=Math.min(r.w,r.h)*.5*o.radius/100;
-    x.save(); x.translate(r.x+r.w/2,r.y+r.h/2); x.rotate(r.a);
-    if(r.pol){ x.save(); x.shadowColor='rgba(60,40,30,.28)'; x.shadowBlur=r.pol*.9*(preview||1); x.shadowOffsetY=r.pol*.3*(preview||1); x.fillStyle='#fff'; x.beginPath(); colRR(x,-r.w/2-r.pol,-r.h/2-r.pol,r.w+r.pol*2,r.h+r.pol*2,rad?rad+r.pol*.5:0); x.fill(); x.restore(); }
-    x.save(); x.beginPath(); colRR(x,-r.w/2,-r.h/2,r.w,r.h,rad); x.clip(); x.imageSmoothingQuality='high';
-    x.drawImage(it.c,-it.c.width*s/2+it.ox*r.w,-it.c.height*s/2+it.oy*r.h,it.c.width*s,it.c.height*s); x.restore();
-    if(preview && i===colSel){ x.beginPath(); colRR(x,-r.w/2,-r.h/2,r.w,r.h,rad); x.lineWidth=S*.012; x.strokeStyle='#fff'; x.stroke(); x.lineWidth=S*.007; x.strokeStyle='#e8776a'; x.setLineDash([S*.025,S*.015]); x.stroke(); }
-    x.restore();
-  });
-  colDrawFrame(x,W,H);
-  colCapBox=null;
-  if(cap){
-    let cx=W/2, y=capY;
-    if(o.capPos==='free'){ const m=S*.02; cx=Math.max(cap.w/2+m,Math.min(W-cap.w/2-m,colCapXY.x*W)); y=Math.max(m,Math.min(H-cap.h-m,colCapXY.y*H-cap.h/2)); }
-    colCapBox={ x:cx-cap.w/2, y, w:cap.w, h:cap.h };
-    x.save(); x.textAlign='center'; x.textBaseline='middle'; x.lineJoin='round';
-    cap.lines.forEach(l=>{ x.font=`${l.fs}px ${l.font}`; const Y=y+l.fs*.66; if(o.capOutline!=='none'){ x.lineWidth=l.fs*.2; x.strokeStyle=o.capOutline==='dark'?'#3a3229':'#fff'; x.strokeText(l.t,cx,Y); } x.fillStyle=o.capColor; x.fillText(l.t,cx,Y); y+=l.fs*1.32; });
-    if(preview && o.capPos==='free'){ x.lineWidth=S*.004; x.strokeStyle='rgba(232,119,106,.9)'; x.setLineDash([S*.015,S*.012]); x.strokeRect(colCapBox.x-S*.01,colCapBox.y,colCapBox.w+S*.02,colCapBox.h); }
-    x.restore();
+/* 重なり順に全部描く。ink＝ブラシやモザイクの層を描く関数 */
+function paintLayers(ctx, ink, exact, noComments){
+  const st=edState, frame=()=>drawFrameLayer(ctx,exact), stamps=()=>st.stamps.forEach(s=>drawStamp(ctx,s));
+  drawBase(ctx);
+  if(st.frame?.under) frame();
+  if(!st.inkTop) ink?.();
+  stamps();
+  if(!st.frame?.under) frame();
+  if(st.inkTop) ink?.();
+  if(!noComments) st.comments.forEach(c=>drawComment(ctx,c));
+}
+/* 画像の上にかけるモザイク・ぼかしは、貼った画像も含めて作る */
+let sceneSig='';
+function sceneNow(){ return edState?.inkTop ? JSON.stringify([edState.paper,edState.frame&&{...edState.frame,src:0},edState.stamps.map(s=>[s.id,s.x,s.y,s.width,s.height,s.fontSize,s.angle,s.opacity,s.text,s.src?.length,!!(s.src&&getStampImage(s.src)?.complete)])]) : ''; }
+function hasEffects(){ return !!edState?.ops.some(o=>o.kind==='mosaic'||o.kind==='blur'); }
+function sceneTouched(){ if(!edState?.inkTop || !hasEffects() || sceneNow()===sceneSig) return; rebuildOverlay(); requestRender(); }
+function effectBase(){
+  if(!edState?.inkTop) return baseImg;
+  const c=makeCanvas(baseImg.naturalWidth,baseImg.naturalHeight); paintLayers(c.getContext('2d'),null,true,true); return c;
+}
+function updateInkButtons(){
+  document.querySelectorAll('[data-ink]').forEach(b=>{ b.style.display=edMode==='deco'?'':'none'; const on=!!edState?.inkTop; b.classList.toggle('on',on); b.textContent=on?'⬆️ 貼った画像の上に描く':'⬇️ 貼った画像の下に描く'; });
+}
+document.querySelectorAll('[data-ink]').forEach(b=>b.onclick=()=>{ if(!edState) return; checkpoint(); edState.inkTop=!edState.inkTop; updateInkButtons(); rebuildOverlay(); requestRender(); scheduleProjectSave(); toast(edState.inkTop?'描いた線やモザイクが、貼った画像の上に出るよ':'描いた線やモザイクが、貼った画像の下に入るよ'); });
+
+/* ---- 選んだスタンプ・文字のつまみ（右下＝大きさ、右上＝回転） ---- */
+let selDrag=null;
+function selItem(){ return !selected||selected.type==='op' ? null : (selected.type==='stamp'?edState.stamps:edState.comments).find(o=>o.id===selected.id)||null; }
+function selHandles(){
+  const o=selItem(); if(!o || tool!=='move') return [];
+  const pad=8/view.scale;
+  if(selected.type==='comment'){ if(o.wrapW) return []; const m=commentMetrics(o,edCtx); return [{ key:'size', x:m.x+m.w+pad, y:m.y+m.h+pad, ox:m.x, oy:m.y }]; }
+  const m=stampMetrics(o,edCtx), a=(o.angle||0)*Math.PI/180, at=(dx,dy)=>({ x:o.x+dx*Math.cos(a)-dy*Math.sin(a), y:o.y+dx*Math.sin(a)+dy*Math.cos(a), ox:o.x, oy:o.y });
+  /* 角が画面の外にある時は、見えている別の角につける */
+  const X=m.w/2+pad, Y=m.h/2+pad, seen=c=>{ const x=c.x*view.scale+view.tx, y=c.y*view.scale+view.ty; return x>8&&y>8&&x<edHolder.clientWidth-8&&y<edHolder.clientHeight-8; };
+  const c=[at(X,Y),at(X,-Y),at(-X,Y),at(-X,-Y)], si=[0,2,3,1].find(i=>seen(c[i]))??0, ri=[1,3,2,0].find(i=>i!==si&&seen(c[i]))??(si===1?3:1);
+  return [{ key:'size', ...c[si] },{ key:'rot', ...c[ri] }];
+}
+function hitSelHandle(ip){ const r=20/view.scale; let best=null, bd=r; selHandles().forEach(h=>{ const d=Math.hypot(ip.x-h.x,ip.y-h.y); if(d<=bd){ bd=d; best=h; } }); return best; }
+function drawSelHandles(ctx){
+  selHandles().forEach(h=>{ const r=11/view.scale; ctx.save(); ctx.translate(h.x,h.y); ctx.beginPath(); ctx.arc(0,0,r,0,7); ctx.fillStyle=h.key==='rot'?'#5b8def':'#e8776a'; ctx.fill(); ctx.lineWidth=2/view.scale; ctx.strokeStyle='#fff'; ctx.stroke();
+    ctx.fillStyle='#fff'; ctx.font=`700 ${15/view.scale}px sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(h.key==='rot'?'↻':'⤡',0,1/view.scale); ctx.restore(); });
+}
+function startSelDrag(h,ip){ const o=selItem(); selDrag={ key:h.key, id:o.id, type:selected.type, orig:{...o}, ox:h.ox, oy:h.oy, d0:Math.max(1,Math.hypot(ip.x-h.ox,ip.y-h.oy)), a0:Math.atan2(ip.y-h.oy,ip.x-h.ox), check:false }; }
+function moveSelDrag(ip){
+  const D=selDrag, o=(D.type==='stamp'?edState.stamps:edState.comments).find(q=>q.id===D.id); if(!o) return;
+  if(!D.check){ D.check=true; checkpoint(); }
+  if(D.key==='rot'){ let a=(D.orig.angle||0)+(Math.atan2(ip.y-D.oy,ip.x-D.ox)-D.a0)*180/Math.PI; const n=Math.round(a/90)*90; if(Math.abs(a-n)<4) a=n; o.angle=((a%360)+360)%360; }
+  else {
+    const k=Math.hypot(ip.x-D.ox,ip.y-D.oy)/D.d0;
+    if(D.type==='stamp' && D.orig.type==='image'){ const cap=Math.max(1200,baseImg.naturalWidth,baseImg.naturalHeight)*3, q=Math.max(24/Math.min(D.orig.width,D.orig.height),Math.min(cap/Math.max(D.orig.width,D.orig.height),k)); o.width=D.orig.width*q; o.height=D.orig.height*q; }
+    else o.fontSize=Math.max(10,Math.min(Math.max(300,baseImg.naturalWidth/2),D.orig.fontSize*k));
   }
+  requestRender();
 }
-function colRR(x,X,Y,w,h,r){ r=Math.max(0,Math.min(r,w/2,h/2)); if(!r){ x.rect(X,Y,w,h); return; } x.moveTo(X+r,Y); x.arcTo(X+w,Y,X+w,Y+h,r); x.arcTo(X+w,Y+h,X,Y+h,r); x.arcTo(X,Y+h,X,Y,r); x.arcTo(X,Y,X+w,Y,r); x.closePath(); }
-let colRaf=0;
-function colDraw(){ if(!colRaf) colRaf=requestAnimationFrame(()=>{ colRaf=0; colDrawNow(); }); }
-function colDrawNow(){
-  if(!colImgs.length) return;
-  const [W,H]=colSizePx(colImgs.length), k=Math.min(1,1100/Math.max(W,H)), w=Math.round(W*k), h=Math.round(H*k);
-  if(colCanvas.width!==w||colCanvas.height!==h){ colCanvas.width=w; colCanvas.height=h; }
-  const x=colCanvas.getContext('2d'); x.setTransform(k,0,0,k,0,0); colRender(x,W,H,k);
+/* 重なっている次の画像を1つ飛びこえる */
+function moveLayer(dir){
+  const a=edState.stamps, i=a.findIndex(s=>s.id===selected?.id); if(i<0) return;
+  const box=s=>{ const m=stampMetrics(s,edCtx), r=(s.angle||0)*Math.PI/180, w=Math.abs(m.w*Math.cos(r))+Math.abs(m.h*Math.sin(r)), h=Math.abs(m.w*Math.sin(r))+Math.abs(m.h*Math.cos(r)); return [s.x-w/2,s.y-h/2,s.x+w/2,s.y+h/2]; }, A=box(a[i]);
+  let j=i+dir; while(a[j]){ const B=box(a[j]); if(A[0]<B[2]&&B[0]<A[2]&&A[1]<B[3]&&B[1]<A[3]) break; j+=dir; }
+  if(!a[j]){ toast(dir>0?'重なっている中で、もう一番前だよ':'重なっている中で、もう一番後ろだよ'); return; }
+  checkpoint(); const [s]=a.splice(i,1); a.splice(j,0,s); selected={ type:'stamp', id:s.id, pin:true }; updateSelBar(); requestRender(); scheduleProjectSave();
 }
-/* ---- 画面の更新 ---- */
-function colRefresh(){
-  const n=colImgs.length, o=colOpt; if(colSel>=n) colSel=-1;
-  $c('colArea').style.display=n?'block':'none';
-  document.querySelectorAll('[data-cl]').forEach(b=>b.classList.toggle('on',b.dataset.cl===o.layout));
-  document.querySelectorAll('[data-cs]').forEach(b=>{ b.classList.toggle('on',b.dataset.cs===o.size); b.disabled=o.layout==='strip'; b.style.opacity=o.layout==='strip'?.45:''; });
-  document.querySelectorAll('[data-cf]').forEach(b=>b.classList.toggle('on',b.dataset.cf===o.frame));
-  document.querySelectorAll('[data-cm]').forEach(b=>b.classList.toggle('on',b.dataset.cm===o.capMode));
-  $c('colVar').style.display=o.layout==='strip'||n<2?'none':'';
-  $c('colFrameOpt').style.display=['none','img'].includes(o.frame)?'none':'';
-  $c('colCapOpt').style.display=o.capMode==='none'?'none':'';
-  $c('colDateRow').style.display=['date','both'].includes(o.capMode)?'':'none';
-  $c('colTextRow').style.display=['text','both'].includes(o.capMode)?'':'none';
-  $c('colCount').textContent=`${n}枚 / ${COL_MAX}枚まで`;
-  $c('colMore').style.display=n<COL_MAX?'':'none';
-  colSelBar(); colDraw();
+
+/* ---- 画像をまとめて貼る ---- */
+async function filesToCanvases(files){
+  let list=[...files].filter(f=>f.type.startsWith('image/')||/\.(heic|heif)$/i.test(f.name||'')); if(list.length>COL_MAX){ toast(`1回に入れられるのは${COL_MAX}枚までだよ。はじめの${COL_MAX}枚を入れるね`); list=list.slice(0,COL_MAX); }
+  const out=[]; let bad=0;
+  for(const f of list){ try{ const { img, url }=await loadImageFromFile(f); out.push(canvasFromImage(img,0,0,img.naturalWidth,img.naturalHeight)); URL.revokeObjectURL(url); }catch(e){ bad++; } }
+  if(bad) toast(`${bad}枚読み込めなかったよ`);
+  return out;
 }
-function colSelBar(){
-  const on=colSel>=0, it=colImgs[colSel]; $c('colSelBar').style.display=on?'':'none';
-  $c('colHint').textContent=colSwap?'入れ替えたい相手の画像をタップしてね':on?'選んだ画像は、ドラッグで位置、2本指で大きさを変えられるよ':'画像をタップすると、位置や大きさを直せるよ'+(colOpt.capMode!=='none'&&colOpt.capPos==='free'?'。文字はそのままドラッグで動かせるよ':'');
-  if(on){ const r=colRects[colSel]; if(r) $c('colZoom').value=Math.round(100*Math.log(it.z/colMinZ(it,r))/Math.log(6/colMinZ(it,r))); $c('colSwapBtn').classList.toggle('on',colSwap); $c('colSwapBtn').style.display=colImgs.length>1?'':'none'; }
+async function placePhotos(cs, opt){
+  if(!cs.length || !edState) return;
+  const o={ ...PASTE_DEFAULTS, ...PHOTO_DEFAULTS, feather:0, radius:0, dVal:todayStr(), ...opt }; await photoFont(o); if(!edState) return;
+  const W=baseImg.naturalWidth, H=baseImg.naturalHeight, n=cs.length, fresh=!edState.stamps.length && !!edState.paper;
+  const cols=n===1?1:Math.max(1,Math.min(n,Math.round(Math.sqrt(n*W/H)))), rows=Math.ceil(n/cols), M=.05, cw=W*(1-M*2)/cols, ch=H*(1-M*2)/rows, tilt=o.photo?[-4,3,-2.5,4,-3,2,3.5,-3.5,2.5]:[];
+  checkpoint(); let last=null;
+  cs.forEach((c,i)=>{
+    const baked=bakePaste(c,o), orig=canvasSrc(c), plain=!o.photo&&!o.dOn&&!o.shadow&&!o.radius&&!o.feather, r=Math.floor(i/cols), inRow=r===rows-1?n-r*cols:cols;
+    const f=o.photo&&n>1?1.06:.94, bw=fresh?cw*f:W*.42, bh=fresh?ch*f:H*.42, k=Math.min(bw/baked.width,bh/baked.height);
+    const s=normalizeStamp({ id:uid(), type:'image', src:plain?orig:canvasSrc(baked), width:baked.width*k, height:baked.height*k, angle:((n>1&&tilt[i%9])||0), opacity:1, paste:{ ...o, orig },
+      x:fresh ? W/2+cw*(i%cols-(inRow-1)/2) : W/2+W*.05*(i-(n-1)/2), y:fresh ? H*M+ch*(r+.5) : H/2+H*.05*(i-(n-1)/2) });
+    edState.stamps.push(s); last=s;
+  });
+  setTool('move'); selected=fresh?null:{ type:'stamp', id:last.id }; updateSelBar(); requestRender(); scheduleProjectSave();
+  toast('画像をタップすると、角のつまみで大きさや向きを変えられるよ');
 }
-function colSet(k,v){ colOpt[k]=v; colSavePrefs(); colRefresh(); }
-document.querySelectorAll('[data-cl]').forEach(b=>b.onclick=()=>{ colOpt.v=0; colSet('layout',b.dataset.cl); });
-document.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>colSet('size',b.dataset.cs));
-document.querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>{ colSet('capMode',b.dataset.cm); colFonts(); });
-document.querySelectorAll('[data-cf]').forEach(b=>b.onclick=()=>{ colFrameImg=null; colOpt.frameId=''; colSet('frame',b.dataset.cf); renderColFrames(); });
-$c('colVar').onclick=()=>colSet('v',(colOpt.v+1)%120);
-/* 値をそのまま入れるだけの部品をまとめてつなぐ */
-const COL_BIND={ colGap:'gap', colRadius:'radius', colBg:'bg', colBgKind:'bgKind', colFrameColor:'frameColor', colFrameSize:'frameSize', colDateFmt:'dateFmt', colDateFont:'dateFont', colTextFont:'textFont', colCapColor:'capColor', colCapOutline:'capOutline', colCapSize:'capSize', colCapPos:'capPos' };
-['colDateFont','colTextFont'].forEach(id=>{ $c(id).innerHTML=COMMENT_FONTS.map(f=>`<option value="${f.value}">${f.label}</option>`).join(''); });
-function colFillInputs(){ for(const id in COL_BIND){ const el=$c(id); el.value=colOpt[COL_BIND[id]]; if(el.tagName==='SELECT' && el.selectedIndex<0){ el.selectedIndex=0; colOpt[COL_BIND[id]]=el.value; } } }
-for(const id in COL_BIND) $c(id).addEventListener('input',()=>{ const el=$c(id); colOpt[COL_BIND[id]]=el.type==='range'?+el.value:el.value; if(id==='colCapPos' && el.value==='free' && colOpt.capOutline==='none'){ colOpt.capOutline='white'; $c('colCapOutline').value='white'; } colSavePrefs(); if(/Font/.test(id)) colFonts(); colSelBar(); colDraw(); });
-{ const d=new Date(); $c('colDate').value=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
-$c('colDate').addEventListener('input',colDraw);
-$c('colText').addEventListener('input',()=>{ colDraw(); colFonts(); });
-let colFontT=null;
-async function colLoadFonts(){ if(!document.fonts) return; const t=$c('colText').value||'あ', d=colDateText()||'0'; try{ await Promise.race([Promise.all([document.fonts.load(`40px ${colOpt.textFont}`,t),document.fonts.load(`40px ${colOpt.dateFont}`,d)]), new Promise(r=>setTimeout(r,4000))]); }catch(e){} }
-function colFonts(){ clearTimeout(colFontT); colFontT=setTimeout(()=>colLoadFonts().then(colDraw),150); }
-/* ---- 選んだ画像の操作 ---- */
-$c('colZoom').addEventListener('input',()=>{ const it=colImgs[colSel], r=colRects[colSel]; if(!it||!r) return; const m=colMinZ(it,r); it.z=m*Math.pow(6/m,+$c('colZoom').value/100); colDraw(); });
-$c('colFit').onclick=()=>{ const it=colImgs[colSel], r=colRects[colSel]; if(!it) return; it.z=colMinZ(it,r); it.ox=it.oy=0; colDrawNow(); colSelBar(); };
-$c('colFill').onclick=()=>{ const it=colImgs[colSel]; if(!it) return; it.z=1; it.ox=it.oy=0; colDrawNow(); colSelBar(); };
-$c('colRot').onclick=()=>{ const it=colImgs[colSel]; if(!it) return; const c=document.createElement('canvas'); c.width=it.c.height; c.height=it.c.width; const x=c.getContext('2d'); x.translate(c.width,0); x.rotate(Math.PI/2); x.drawImage(it.c,0,0); it.c=c; it.z=1; it.ox=it.oy=0; colDrawNow(); colSelBar(); };
-$c('colSwapBtn').onclick=()=>{ colSwap=!colSwap; colSelBar(); };
-$c('colRepBtn').onclick=()=>{ colReplace=colSel; $c('fileColOne').click(); };
-$c('colDel').onclick=()=>{ const i=colSel; if(i<0) return; const [old]=colImgs.splice(i,1); colSel=-1; colSwap=false; colRefresh(); toast('外したよ'); if(!colImgs.length) colSwap=false; };
-/* ---- 指の操作 ---- */
-const colPts=new Map(); let colAct=null, colPin=null;
-function colPoint(cx,cy){ const r=colCanvas.getBoundingClientRect(), [W,H]=colSizePx(colImgs.length); return { x:(cx-r.left)/r.width*W, y:(cy-r.top)/r.height*H, k:W/r.width }; }
-function colHit(p){ for(let i=colRects.length-1;i>=0;i--){ const r=colRects[i], dx=p.x-r.x-r.w/2, dy=p.y-r.y-r.h/2, c=Math.cos(-r.a), s=Math.sin(-r.a), X=dx*c-dy*s, Y=dx*s+dy*c; if(Math.abs(X)<=r.w/2 && Math.abs(Y)<=r.h/2) return i; } return -1; }
-colCanvas.addEventListener('pointerdown',e=>{
-  if(!colImgs.length) return; colCanvas.setPointerCapture?.(e.pointerId); colPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(colPts.size===2){ colAct=null; const [a,b]=[...colPts.values()], h=colHit(colPoint((a.x+b.x)/2,(a.y+b.y)/2)); if(colSel<0&&h>=0) colSel=h; if(colSel>=0){ colPin={ d:Math.hypot(a.x-b.x,a.y-b.y)||1, z:colImgs[colSel].z, x:(a.x+b.x)/2, y:(a.y+b.y)/2 }; colSelBar(); colDraw(); } return; }
-  if(colPts.size>2) return;
-  const p=colPoint(e.clientX,e.clientY), b=colCapBox, cap=b && colOpt.capPos==='free' && inRect(b,p,16*p.k), h=colHit(p);
-  colAct={ t:cap?'cap':(h>=0&&h===colSel&&!colSwap)?'move':'tap', h, sx:e.clientX, sy:e.clientY, lx:e.clientX, ly:e.clientY, moved:false };
-});
-colCanvas.addEventListener('pointermove',e=>{
-  if(!colPts.has(e.pointerId)) return; e.preventDefault(); colPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  const [W,H]=colSizePx(colImgs.length);
-  const shift=(dx,dy)=>{ const it=colImgs[colSel], r=colRects[colSel], c=Math.cos(-r.a), s=Math.sin(-r.a); it.ox+=(dx*c-dy*s)/r.w; it.oy+=(dx*s+dy*c)/r.h; };
-  if(colPin && colPts.size>=2 && colSel>=0){ const [a,b]=[...colPts.values()], cx=(a.x+b.x)/2, cy=(a.y+b.y)/2, k=colPoint(0,0).k; colImgs[colSel].z=colPin.z*Math.hypot(a.x-b.x,a.y-b.y)/colPin.d; shift((cx-colPin.x)*k,(cy-colPin.y)*k); colPin.x=cx; colPin.y=cy; colDraw(); return; }
-  const A=colAct; if(!A) return;
-  if(Math.hypot(e.clientX-A.sx,e.clientY-A.sy)>7) A.moved=true; if(!A.moved) return;
-  const dx=e.clientX-A.lx, dy=e.clientY-A.ly, k=colPoint(0,0).k; A.lx=e.clientX; A.ly=e.clientY;
-  if(A.t==='cap'){ const b=colCapBox; colCapXY={ x:(b.x+b.w/2+dx*k)/W, y:(b.y+b.h/2+dy*k)/H }; colDrawNow(); }
-  else if(A.t==='move'){ shift(dx*k,dy*k); colDraw(); }
-  else window.scrollBy(0,-dy); /* 選んでいない所をなぞったら、いつも通りスクロール */
-});
-function colEnd(e){
-  if(!colPts.has(e.pointerId)) return; colPts.delete(e.pointerId);
-  if(colPin){ if(!colPts.size){ colPin=null; colSelBar(); } return; }
-  const A=colAct; colAct=null; if(!A||A.moved||e.type==='pointercancel'||A.t==='cap') return;
-  if(colSwap && A.h>=0 && A.h!==colSel){ [colImgs[colSel],colImgs[A.h]]=[colImgs[A.h],colImgs[colSel]]; [colImgs[colSel],colImgs[A.h]].forEach(i=>{ i.z=1; i.ox=i.oy=0; }); colSwap=false; colSel=-1; toast('入れ替えたよ'); }
-  else { colSwap=false; colSel=A.h===colSel?-1:A.h; }
-  colDrawNow(); colSelBar();
+/* ほかの貼った画像にも同じふち・日付をつける */
+async function applyPhotoToAll(exceptId, o){
+  const keys=Object.keys(PHOTO_DEFAULTS), pick=Object.fromEntries(keys.map(k=>[k,o[k]]));
+  for(const st of edState.stamps.filter(s=>s.paste?.orig && s.id!==exceptId)){
+    const img=await loadImage(st.paste.orig).catch(()=>null); if(!img||!edState) continue;
+    const c=canvasFromImage(img,0,0,img.naturalWidth,img.naturalHeight), n={ ...st.paste, ...pick }, k=st.width/pasteOuter(c.width,c.height,st.paste).w; if(n.photo){ n.feather=0; n.radius=0; }
+    const b=bakePaste(c,n); st.src=canvasSrc(b); st.width=b.width*k; st.height=b.height*k; st.paste=n;
+  }
+  requestRender(); scheduleProjectSave();
 }
-colCanvas.addEventListener('pointerup',colEnd); colCanvas.addEventListener('pointercancel',colEnd);
-/* ---- 自分のフレーム ---- */
-async function loadColFrames(){
-  appData.frames=Array.isArray(appData.frames)?appData.frames:[];
-  try{ (await stampTx('readonly',st=>st.getAll())||[]).forEach(x=>{ if(String(x.id).startsWith('frame-')) colFrames.set(x.id.slice(6),x.src); }); }catch(e){ console.warn(e); }
-  if(colOpt.frame==='img'){ if(colFrames.has(colOpt.frameId)) colFrameImg=await loadImage(colFrames.get(colOpt.frameId)).catch(()=>null); else colOpt.frame='none'; }
-  renderColFrames(); colRefresh();
-}
-function renderColFrames(){
-  const q=$c('colFrameSearch').value.trim().toLowerCase(), all=(appData.frames||[]).filter(f=>colFrames.has(f.id)), list=all.filter(f=>!q||f.name.toLowerCase().includes(q));
-  $c('colFrameSearch').style.display=all.length>3||q?'':'none';
-  $c('colFrameGrid').innerHTML=list.map(f=>`<div class="wm-img-item ${colOpt.frame==='img'&&colOpt.frameId===f.id?'on':''}"><button type="button" class="wm-img-thumb" data-fr="use" data-id="${f.id}"><img src="${colFrames.get(f.id)}" alt=""></button><div class="wm-img-name">${escapeHtml(f.name)}</div><div class="wm-img-acts"><button type="button" class="icon-btn" data-fr="edit" data-id="${f.id}">✏️</button><button type="button" class="icon-btn" data-fr="del" data-id="${f.id}">🗑️</button></div></div>`).join('') || (q?'<p class="small-note">検索に合うフレームがないよ</p>':'');
-}
-$c('colFrameSearch').addEventListener('input',renderColFrames);
-$c('colFrameAdd').onclick=()=>$c('colFrameFile').click();
-$c('colFrameFile').addEventListener('change',async e=>{
-  const f=e.target.files?.[0]; e.target.value=''; if(!f) return;
+/* 台紙を作って編集画面を開く */
+async function startPaper(cs){
+  if(!await okToReplaceDeco()) return;
+  const [W,H]=COL_SIZES[decoOpt.size], c=makeCanvas(W,H), x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,W,H);
   try{
-    const src=await fileToSmallDataUrl(f,2000), img=await loadImage(src), t=document.createElement('canvas'); t.width=t.height=60; const x=t.getContext('2d'); x.drawImage(img,0,0,60,60);
-    const d=x.getImageData(0,0,60,60).data; let clear=0; for(let i=3;i<d.length;i+=4) if(d[i]<128) clear++;
-    if(clear<360){ toast('真ん中が透明じゃないみたい。「✂️ 切り抜き」で真ん中を消してから登録してね'); return; }
-    const id=uid(); await stampTx('readwrite',st=>st.put({ id:'frame-'+id, src }));
-    colFrames.set(id,src); appData.frames.push({ id, name:(f.name||'フレーム').replace(/\.[^.]+$/,'') }); saveData();
-    colFrameImg=img; colOpt.frameId=id; colSet('frame','img'); renderColFrames(); toast('フレームを登録したよ');
-  }catch(err){ console.warn(err); toast('登録できなかったよ'); }
-});
-$c('colFrameGrid').addEventListener('click',async e=>{
-  const b=e.target.closest('[data-fr]'); if(!b) return; const f=appData.frames.find(x=>x.id===b.dataset.id); if(!f) return;
-  if(b.dataset.fr==='use'){ colFrameImg=await loadImage(colFrames.get(f.id)).catch(()=>null); colOpt.frameId=f.id; colSet('frame','img'); renderColFrames(); }
-  else if(b.dataset.fr==='edit'){
-    const m=showModal(`<h3>名前を変える</h3><input type="text" id="cfName" value="${escapeHtml(f.name)}"><div class="modal-actions"><button class="btn btn-outline" id="cfNo2">キャンセル</button><button class="btn btn-primary" id="cfYes2">保存</button></div>`);
-    document.getElementById('cfNo2').onclick=()=>m.close(); document.getElementById('cfYes2').onclick=()=>{ const v=document.getElementById('cfName').value.trim(); if(!v){ toast('名前を入力してね'); return; } f.name=v; saveData(); renderColFrames(); m.close(); };
-  } else if(await confirmModal(`「${f.name}」を削除する？`,'削除する')){
-    appData.frames=appData.frames.filter(x=>x!==f); colFrames.delete(f.id); stampTx('readwrite',st=>st.delete('frame-'+f.id)).catch(()=>{});
-    if(colOpt.frame==='img'&&colOpt.frameId===f.id){ colOpt.frame='none'; colFrameImg=null; } saveData(); colSavePrefs(); renderColFrames(); colRefresh(); toast('削除したよ');
-  }
-});
-/* ---- できあがり ---- */
-async function colOutput(){
-  if(!colImgs.length) return null; await colLoadFonts();
-  const [W,H]=colSizePx(colImgs.length), c=document.createElement('canvas'); c.width=W; c.height=H; colRender(c.getContext('2d'),W,H,0); colDraw(); return c;
+    await openEditor(c.toDataURL('image/png'), { ...freshState(), inkTop:true, paper:{ bg:decoOpt.bg, kind:decoOpt.bgKind } }, 'deco');
+    if(cs?.length) await placePhotos(cs,{ photo:decoOpt.style==='none'?'':decoOpt.style, dOn:!!decoOpt.date, dVal:$c('decoDate').value||todayStr() }); else setTool('deco');
+    scheduleProjectSave();
+  }catch(e){ console.warn(e); toast('編集画面を開けなかったよ'); }
 }
-$c('colExport').onclick=async()=>{ const c=await colOutput(); if(c) showResultModal(c,'collage_'+Date.now()+'.png'); };
-/* 編集画面へ。コラージュは名前さがしをせずに開く */
-$c('colEdit').onclick=async()=>{ const c=await colOutput(); if(!c) return; try{ await openEditor(c.toDataURL('image/png'), freshState()); scheduleProjectSave(); }catch(e){ console.warn(e); toast('編集画面を開けなかったよ'); } };
-$c('colReset').onclick=async()=>{ if(!await confirmModal('入れた画像を全部外して、設定も最初に戻す？（元の画像は消えないよ）','戻す')) return; colImgs=[]; colSel=-1; colSwap=false; colOpt={...COL_DEFAULT}; colFrameImg=null; colCapXY={x:.5,y:.85}; $c('colText').value=''; colFillInputs(); colSavePrefs(); renderColFrames(); colRefresh(); };
-$c('dropzoneCol').addEventListener('click',()=>{ colReplace=-1; $c('fileCol').click(); });
-$c('colMore').onclick=()=>{ colReplace=-1; $c('fileCol').click(); };
-$c('dropzoneCol').addEventListener('dragover',e=>e.preventDefault());
-$c('dropzoneCol').addEventListener('drop',e=>{ e.preventDefault(); colReplace=-1; if(e.dataTransfer.files.length) colAdd(e.dataTransfer.files); });
-$c('fileCol').addEventListener('change',async e=>{ const f=[...e.target.files]; e.target.value=''; colReplace=-1; if(f.length) await colAdd(f); });
-$c('fileColOne').addEventListener('change',async e=>{ const f=[...e.target.files]; e.target.value=''; if(f.length) await colAdd(f); });
-colFillInputs(); loadColFrames();
+/* 作りかけがある時は、消える前に聞く */
+async function okToReplaceDeco(){ return !(await getProject('deco'))?.imageDataUrl || confirmModal('作りかけの「デコる」があるよ。新しく始めると、前の続きは消えちゃうけどいい？','新しく始める'); }
+
+/* ---- 台紙・フレームの設定画面 ---- */
+function openDecoModal(){
+  if(!edState) return; const keep={ paper:edState.paper&&{...edState.paper}, frame:edState.frame&&{...edState.frame} };
+  const f={ kind:'none', color:decoOpt.frameColor, size:decoOpt.frameSize, under:false, ...(edState.frame||{}) }, p=edState.paper&&{...edState.paper};
+  const m=showModal(`<h3>🎀 台紙・フレーム</h3>
+    <div style="text-align:center;"><canvas id="dmPrev" style="max-width:100%;max-height:32vh;box-shadow:var(--shadow);"></canvas></div>
+    ${p?`<div class="cut-row"><label>台紙</label><input type="color" id="dmBg" value="${p.bg}"><select id="dmKind" style="flex:1;">${optHtml(PAPER_KINDS,p.kind)}</select></div>`:''}
+    <label style="margin-top:10px;">フレーム</label>
+    <div class="seg" id="dmFrames">${[['none','なし'],['photo','写真の白ふち'],['simple','シンプル'],['lace','レース'],['heart','ハート'],['check','チェック'],['star','星']].map(([k,l])=>`<button type="button" class="mini-btn" data-dm="${k}">${l}</button>`).join('')}</div>
+    <div class="cut-row" id="dmFrameRow"><label>色</label><input type="color" id="dmColor" value="${f.color}"><label>太さ</label><input type="range" id="dmSize" min="0" max="100" value="${f.size}"></div>
+    <label style="display:flex;align-items:center;gap:8px;margin:8px 0;cursor:pointer;" id="dmUnderRow"><input type="checkbox" id="dmUnder" ${f.under?'checked':''} style="width:auto;margin:0;"> 貼った画像の下に敷く</label>
+    <button type="button" class="btn btn-outline" id="dmAdd" style="width:100%;">＋ 自分のフレームを登録</button><p class="small-note" style="margin:4px 0 0;">真ん中が透明の画像（PNG）を使ってね</p>
+    <input type="text" id="dmSearch" placeholder="フレームを検索..." style="display:none;margin-top:6px;"><div id="dmGrid" class="wm-img-grid"></div>
+    <div class="modal-actions"><button class="btn btn-outline" id="dmNo">キャンセル</button><button class="btn btn-primary" id="dmOk">決定</button></div>`);
+  const pv=$c('dmPrev'), k=Math.min(1,640/Math.max(baseImg.naturalWidth,baseImg.naturalHeight)); pv.width=Math.round(baseImg.naturalWidth*k); pv.height=Math.round(baseImg.naturalHeight*k);
+  let edit='';
+  const draw=()=>{
+    if(!$c('dmPrev')||!edState) return;
+    edState.frame=f.kind==='none'?undefined:{...f}; if(p) edState.paper={...p};
+    const x=pv.getContext('2d'); x.setTransform(1,0,0,1,0,0); x.clearRect(0,0,pv.width,pv.height); x.setTransform(k,0,0,k,0,0); paintLayers(x,()=>x.drawImage(overlayCanvas,0,0),false);
+    document.querySelectorAll('[data-dm]').forEach(b=>b.classList.toggle('on',b.dataset.dm===f.kind)); $c('dmFrameRow').style.display=['none','img'].includes(f.kind)?'none':''; $c('dmUnderRow').style.display=f.kind==='none'?'none':'flex';
+  };
+  const grid=()=>{
+    const q=$c('dmSearch').value.trim().toLowerCase(), all=(appData.frames||[]).filter(a=>colFrames.has(a.id)), list=all.filter(a=>!q||a.name.toLowerCase().includes(q)); $c('dmSearch').style.display=all.length>3||q?'':'none';
+    $c('dmGrid').innerHTML=list.map(a=>`<div class="wm-img-item ${f.kind==='img'&&f.id===a.id?'on':''}"><button type="button" class="wm-img-thumb" data-fr="use" data-id="${a.id}"><img src="${colFrames.get(a.id)}" alt=""></button>${edit==='e'+a.id?`<input type="text" id="dmName" value="${escapeHtml(a.name)}"><button type="button" class="mini-btn" data-fr="save" data-id="${a.id}">OK</button>`:edit==='d'+a.id?`<button type="button" class="mini-btn" data-fr="yes" data-id="${a.id}" style="color:#a5403a;">削除する</button><button type="button" class="mini-btn" data-fr="no">やめる</button>`:`<div class="wm-img-name">${escapeHtml(a.name)}</div><div class="wm-img-acts"><button type="button" class="icon-btn" data-fr="edit" data-id="${a.id}">✏️</button><button type="button" class="icon-btn" data-fr="del" data-id="${a.id}">🗑️</button></div>`}</div>`).join('')||(q?'<p class="small-note">検索に合うフレームがないよ</p>':'');
+  };
+  const useFrame=async a=>{ f.kind='img'; f.id=a.id; f.src=colFrames.get(a.id); await loadImage(f.src).catch(()=>{}); const im=getStampImage(f.src); if(im && !im.complete) await new Promise(r=>{ im.addEventListener('load',r,{once:true}); im.addEventListener('error',r,{once:true}); }); draw(); if($c('dmGrid')) grid(); };
+  $c('dmFrames').onclick=e=>{ const b=e.target.closest('[data-dm]'); if(!b) return; if(b.dataset.dm==='photo'&&f.kind!=='photo') { f.color='#ffffff'; $c('dmColor').value=f.color; } else if(f.kind==='photo'&&b.dataset.dm!=='photo'){ f.color=decoOpt.frameColor; $c('dmColor').value=f.color; } f.kind=b.dataset.dm; delete f.src; delete f.id; draw(); grid(); };
+  $c('dmColor').oninput=e=>{ f.color=e.target.value; draw(); }; $c('dmSize').oninput=e=>{ f.size=+e.target.value; draw(); }; $c('dmUnder').onchange=e=>{ f.under=e.target.checked; draw(); };
+  if(p){ $c('dmBg').oninput=e=>{ p.bg=e.target.value; draw(); }; $c('dmKind').onchange=e=>{ p.kind=e.target.value; draw(); }; }
+  $c('dmSearch').oninput=grid; $c('dmAdd').onclick=()=>$c('frameFile').click();
+  $c('frameFile').onchange=async e=>{ const file=e.target.files?.[0]; e.target.value=''; if(!file) return; const a=await registerFrame(file); if(a && $c('dmGrid')) await useFrame(a); };
+  $c('dmGrid').onclick=e=>{
+    const b=e.target.closest('[data-fr]'); if(!b) return; const a=(appData.frames||[]).find(q=>q.id===b.dataset.id), t=b.dataset.fr;
+    if(t==='use') useFrame(a); else if(t==='edit'){ edit='e'+a.id; grid(); } else if(t==='del'){ edit='d'+a.id; grid(); } else if(t==='no'){ edit=''; grid(); }
+    else if(t==='save'){ const v=$c('dmName').value.trim(); if(!v){ toast('名前を入力してね'); return; } a.name=v; saveData(); edit=''; grid(); }
+    else if(t==='yes'){ appData.frames=appData.frames.filter(q=>q!==a); colFrames.delete(a.id); saveData(); stampTx('readwrite',st=>st.delete('frame-'+a.id)).catch(()=>{}); edit=''; if(f.id===a.id){ f.kind='none'; delete f.src; draw(); } grid(); toast('削除したよ'); }
+  };
+  const restore=()=>{ edState.paper=keep.paper||undefined; edState.frame=keep.frame||undefined; };
+  $c('dmNo').onclick=()=>{ restore(); m.close(); requestRender(); };
+  $c('dmOk').onclick=()=>{ const now={ paper:edState.paper, frame:edState.frame }; restore(); checkpoint(); edState.paper=now.paper; edState.frame=now.frame; if(!['none','img','photo'].includes(f.kind)){ decoOpt.frameColor=f.color; decoOpt.frameSize=f.size; saveDecoPrefs(); } m.close(); sceneTouched(); requestRender(); scheduleProjectSave(); };
+  draw(); grid();
+}
+async function registerFrame(file){
+  try{
+    const src=await fileToSmallDataUrl(file,2000), img=await loadImage(src), t=makeCanvas(60,60), x=t.getContext('2d'); x.drawImage(img,0,0,60,60);
+    const d=x.getImageData(0,0,60,60).data; let clear=0; for(let i=3;i<d.length;i+=4) if(d[i]<128) clear++;
+    if(clear<360){ toast('真ん中が透明じゃないみたい。「✂️ 切り抜き」で真ん中を消してから登録してね'); return null; }
+    const a={ id:uid(), name:(file.name||'フレーム').replace(/\.[^.]+$/,'') }; await stampTx('readwrite',st=>st.put({ id:'frame-'+a.id, src }));
+    colFrames.set(a.id,src); appData.frames=[...(appData.frames||[]),a]; saveData(); toast('フレームを登録したよ'); return a;
+  }catch(e){ console.warn(e); toast('登録できなかったよ'); return null; }
+}
+async function loadColFrames(){ appData.frames=Array.isArray(appData.frames)?appData.frames:[]; try{ (await stampTx('readonly',st=>st.getAll())||[]).forEach(x=>{ if(String(x.id).startsWith('frame-')) colFrames.set(x.id.slice(6),x.src); }); }catch(e){ console.warn(e); } }
+
+/* ---- 日付だけを文字として入れる ---- */
+function openDateModal(){
+  const d={ val:todayStr(), fmt:'dot', style:'film', pos:'br', ...(appData.editorPrefs.datePrefs||{}) };
+  const m=showModal(`<h3>📅 日付を入れる</h3>
+    <div class="col-f"><div><label>日付</label><input type="date" class="date-in" id="dtVal" value="${d.val}"></div><div><label>書き方</label><select id="dtFmt">${optHtml(DATE_FMTS,d.fmt)}</select></div></div>
+    <div class="col-f" style="margin-top:8px;"><div><label>文字</label><select id="dtStyle">${optHtml(styleList(),d.style)}</select></div><div><label>場所</label><select id="dtPos">${optHtml([['br','右下'],['bl','左下'],['tr','右上'],['tl','左上']],d.pos)}</select></div></div>
+    <p class="small-note" style="line-height:1.7;">小さめに入るよ。入れたあとは、普通の文字みたいに動かしたり、大きさや色を変えたりできるよ</p>
+    <div class="modal-actions"><button class="btn btn-outline" id="dtNo">キャンセル</button><button class="btn btn-primary" id="dtOk">入れる</button></div>`);
+  $c('dtNo').onclick=()=>m.close();
+  $c('dtOk').onclick=async()=>{
+    const text=dateText($c('dtVal').value,$c('dtFmt').value); if(!text){ toast('日付を選んでね'); return; }
+    const q={ fmt:$c('dtFmt').value, style:$c('dtStyle').value, pos:$c('dtPos').value }, s=DATE_STYLES[q.style]; appData.editorPrefs.datePrefs=q; saveData(); m.close();
+    if(document.fonts) await loadWithTimeout([document.fonts.load(`bold 32px ${s.font}`,text)]); if(!edState) return;
+    const W=baseImg.naturalWidth, H=baseImg.naturalHeight, c={ id:uid(), text, fontSize:Math.max(12,Math.round(Math.min(W,H)/26)), color:s.color, font:s.font, outline:s.outline, x:0, y:0 }, mt=commentMetrics(c,edCtx), g=Math.min(W,H)*.045;
+    c.x=/r$/.test(q.pos)?W-g-mt.w:g; c.y=/^b/.test(q.pos)?H-g-mt.h:g;
+    checkpoint(); edState.comments.push(c); setTool('move'); selected={ type:'comment', id:c.id }; updateSelBar(); requestRender(); scheduleProjectSave();
+  };
+}
+document.querySelectorAll('[data-date]').forEach(b=>b.onclick=openDateModal);
+
+/* ---- 📥 コラージュ用の置き場 ---- */
+function openTrayDb(){ return new Promise((res,rej)=>{ const r=indexedDB.open('naishoTray_v1',1); r.onupgradeneeded=()=>{ r.result.createObjectStore('meta',{ keyPath:'id' }); r.result.createObjectStore('full',{ keyPath:'id' }); }; r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function trayTx(mode,fn){ const db=await openTrayDb(); try{ return await new Promise((res,rej)=>{ const tx=db.transaction(['meta','full'],mode), r=fn(tx.objectStore('meta'),tx.objectStore('full')); tx.oncomplete=()=>res(r?.result); tx.onerror=tx.onabort=()=>rej(tx.error); }); } finally{ db.close(); } }
+let trayList=[]; const trayOff=new Set();
+async function loadTray(){ try{ trayList=(await trayTx('readonly',m=>m.getAll())||[]).sort((a,b)=>a.at-b.at); }catch(e){ trayList=[]; } renderTray(); }
+async function addToTray(canvas,name){
+  if(trayList.length>=TRAY_MAX){ toast(`置き場は${TRAY_MAX}枚までだよ。「🎨 デコる」でいらない画像を消してね`); return false; }
+  const k=Math.min(1,PASTE_MAX_SIDE/Math.max(canvas.width,canvas.height)), c=makeCanvas(canvas.width*k,canvas.height*k), x=c.getContext('2d'); x.imageSmoothingQuality='high'; x.drawImage(canvas,0,0,c.width,c.height);
+  const q=Math.min(1,240/Math.max(c.width,c.height)), t=makeCanvas(c.width*q,c.height*q); t.getContext('2d').drawImage(c,0,0,t.width,t.height);
+  const it={ id:uid(), name:name||'画像', thumb:t.toDataURL('image/png'), at:Date.now() };
+  try{ await trayTx('readwrite',(m,f)=>{ m.put(it); f.put({ id:it.id, src:canvasSrc(c) }); }); }catch(e){ console.warn(e); toast('置き場に入れられなかったよ（スマホの空き容量を確認してね）'); return false; }
+  trayList.push(it); renderTray(); return true;
+}
+function renderTray(){
+  const q=$c('traySearch').value.trim().toLowerCase(), list=trayList.filter(t=>!q||t.name.toLowerCase().includes(q)), on=trayList.filter(t=>!trayOff.has(t.id)).length;
+  $c('trayBox').style.display=trayList.length?'':'none'; $c('trayEmpty').style.display=trayList.length?'none':''; $c('traySearch').style.display=trayList.length>6||q?'':'none';
+  $c('trayGrid').innerHTML=list.map(t=>`<div class="wm-img-item ${trayOff.has(t.id)?'':'on'}"><button type="button" class="wm-img-thumb" data-tr="sel" data-id="${t.id}"><img src="${t.thumb}" alt=""></button><div class="wm-img-name">${trayOff.has(t.id)?'':'✅ '}${escapeHtml(t.name)}</div><div class="wm-img-acts"><button type="button" class="icon-btn" data-tr="edit" data-id="${t.id}">✏️</button><button type="button" class="icon-btn" data-tr="del" data-id="${t.id}">🗑️</button></div></div>`).join('')||'<p class="small-note">検索に合う画像がないよ</p>';
+  $c('trayGo').textContent=on?`🎀 選んだ${on}枚でコラージュ`:'画像をタップして選んでね'; $c('trayGo').disabled=!on; $c('trayAll').textContent=on===trayList.length?'全部外す':'全部選ぶ';
+}
+async function trayCanvases(ids){ const out=[]; for(const id of ids){ const r=await trayTx('readonly',(m,f)=>f.get(id)).catch(()=>null); const img=r?.src&&await loadImage(r.src).catch(()=>null); if(img) out.push(canvasFromImage(img,0,0,img.naturalWidth,img.naturalHeight)); } return out; }
+$c('traySearch').addEventListener('input',renderTray);
+$c('trayAll').onclick=()=>{ const all=!trayList.some(t=>trayOff.has(t.id)); trayOff.clear(); if(all) trayList.forEach(t=>trayOff.add(t.id)); renderTray(); };
+$c('trayGrid').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-tr]'), t=b&&trayList.find(q=>q.id===b.dataset.id); if(!t) return;
+  if(b.dataset.tr==='sel'){ trayOff.has(t.id)?trayOff.delete(t.id):trayOff.add(t.id); renderTray(); }
+  else if(b.dataset.tr==='edit'){
+    const m=showModal(`<h3>名前を変える</h3><input type="text" id="trName" value="${escapeHtml(t.name)}"><div class="modal-actions"><button class="btn btn-outline" id="trNo">キャンセル</button><button class="btn btn-primary" id="trOk">保存</button></div>`);
+    $c('trNo').onclick=()=>m.close(); $c('trOk').onclick=async()=>{ const v=$c('trName').value.trim(); if(!v){ toast('名前を入力してね'); return; } t.name=v; m.close(); await trayTx('readwrite',s=>{ s.put(t); }).catch(()=>toast('保存できなかったよ')); renderTray(); };
+  } else if(await confirmModal(`「${t.name}」を置き場から消す？（元の画像は消えないよ）`,'消す')){ trayList=trayList.filter(q=>q!==t); trayOff.delete(t.id); await trayTx('readwrite',(m,f)=>{ m.delete(t.id); f.delete(t.id); }).catch(()=>{}); renderTray(); }
+});
+$c('trayClear').onclick=async()=>{ if(!await confirmModal('置き場の画像を全部消す？（元の画像は消えないよ）','全部消す')) return; trayList=[]; trayOff.clear(); await trayTx('readwrite',(m,f)=>{ m.clear(); f.clear(); }).catch(()=>{}); renderTray(); };
+$c('trayGo').onclick=async()=>{ let ids=trayList.filter(t=>!trayOff.has(t.id)).map(t=>t.id); if(ids.length>COL_MAX){ toast(`1回に使えるのは${COL_MAX}枚までだよ。少し外してね`); return; } startPaper(await trayCanvases(ids)); };
+/* 編集画面から置き場の画像を足す */
+$c('decoTray').onclick=()=>{
+  if(!trayList.length){ toast('置き場はまだ空っぽだよ。「できあがり」の画面から入れられるよ'); return; }
+  const pick=new Set(), m=showModal(`<h3>📥 置き場から貼る</h3><p class="small-note">貼りたい画像をタップしてね</p><div class="wm-img-grid" id="tpGrid">${trayList.map(t=>`<div class="wm-img-item"><button type="button" class="wm-img-thumb" data-id="${t.id}"><img src="${t.thumb}" alt=""></button><div class="wm-img-name">${escapeHtml(t.name)}</div></div>`).join('')}</div><div class="modal-actions"><button class="btn btn-outline" id="tpNo">キャンセル</button><button class="btn btn-primary" id="tpOk">貼る</button></div>`);
+  $c('tpGrid').onclick=e=>{ const b=e.target.closest('[data-id]'); if(!b) return; const i=b.dataset.id; pick.has(i)?pick.delete(i):pick.add(i); b.parentElement.classList.toggle('on',pick.has(i)); };
+  $c('tpNo').onclick=()=>m.close();
+  $c('tpOk').onclick=async()=>{ if(!pick.size){ toast('画像を選んでね'); return; } if(pick.size>COL_MAX){ toast(`1回に${COL_MAX}枚までだよ`); return; } m.close(); placePhotos(await trayCanvases([...pick]),lastPhotoStyle()); };
+};
+/* あとから足す画像も、今ある写真と同じふちにする */
+function lastPhotoStyle(){ const p=[...edState.stamps].reverse().find(s=>s.paste)?.paste; return p ? Object.fromEntries([...Object.keys(PHOTO_DEFAULTS),'shadow'].filter(k=>p[k]!==undefined).map(k=>[k,p[k]])) : {}; }
+
+/* ---- できあがりから、保存しないで次へ ---- */
+function saveNow(){ clearTimeout(projectSaveTimer); return baseDataUrl&&edState ? putProject({ imageDataUrl:baseDataUrl, state:cloneState(edState), savedAt:Date.now() }) : Promise.resolve(); }
+async function leaveEditor(){ if(!editorOpen()) return; await saveNow(); closeEditor(); }
+function switchTab(t){ document.querySelector(`.tab-btn[data-tab=${t}]`).click(); window.scrollTo(0,0); }
+async function goWatermark(canvas){ const src=canvas.toDataURL('image/png'); if(src.length<100){ toast('画像が大きすぎて送れなかったよ'); return; } await leaveEditor(); switchTab('wm'); loadWmSrc(src,()=>$c('wmEditArea').scrollIntoView({ block:'start' })); }
+async function goCollage(canvas,name){
+  if(!await addToTray(canvas,name)) return;
+  const inHide=editorOpen()&&edMode==='hide', m=showModal(`<h3>📥 置き場に入れたよ</h3><p style="font-size:.9rem;line-height:1.7;">今 ${trayList.length}枚 たまってるよ</p><div style="display:flex;flex-direction:column;gap:8px;">
+    ${inHide?'<button class="btn btn-primary" id="gcNext">🙈 次の画像を隠す</button>':''}<button class="btn ${inHide?'btn-outline':'btn-primary'}" id="gcDeco">🎨 「デコる」でコラージュする</button><button class="btn btn-outline" id="gcStay">この画面に戻る</button></div>`);
+  if(inHide) $c('gcNext').onclick=()=>{ m.close(); $c('fileHide').click(); leaveEditor(); };
+  $c('gcStay').onclick=()=>m.close();
+  $c('gcDeco').onclick=async()=>{ m.close(); await leaveEditor(); switchTab('deco'); $c('trayTitle').scrollIntoView({ block:'start' }); };
+}
+
+/* ---- 「デコる」の最初の画面 ---- */
+function fillDeco(){
+  document.querySelectorAll('[data-ds]').forEach(b=>b.classList.toggle('on',b.dataset.ds===decoOpt.size)); document.querySelectorAll('[data-dp]').forEach(b=>b.classList.toggle('on',b.dataset.dp===decoOpt.style));
+  $c('decoBg').value=decoOpt.bg; $c('decoBgKind').value=decoOpt.bgKind; $c('decoDateOn').checked=!!decoOpt.date; $c('decoDate').style.display=decoOpt.date?'':'none';
+}
+document.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>{ decoOpt.size=b.dataset.ds; saveDecoPrefs(); fillDeco(); });
+document.querySelectorAll('[data-dp]').forEach(b=>b.onclick=()=>{ decoOpt.style=b.dataset.dp; saveDecoPrefs(); fillDeco(); });
+$c('decoBg').oninput=e=>{ decoOpt.bg=e.target.value; saveDecoPrefs(); }; $c('decoBgKind').onchange=e=>{ decoOpt.bgKind=e.target.value; saveDecoPrefs(); };
+$c('decoDateOn').onchange=e=>{ decoOpt.date=e.target.checked; saveDecoPrefs(); fillDeco(); }; $c('decoDate').value=todayStr();
+setupDropzone('dropzoneDeco','fileDeco', async f=>{ $c('fileDeco').value=''; try{ const src=await readPhoto(f); if(!src || !await okToReplaceDeco()) return; await openEditor(src,{ ...freshState(), inkTop:true },'deco'); scheduleProjectSave(); }catch(e){ console.warn(e); toast('画像を読み込めなかったよ'); } });
+$c('decoPhotoBtn').onclick=()=>$c('fileDecoPhoto').click();
+$c('fileDecoPhoto').onchange=async e=>{
+  const f=e.target.files?.[0]; e.target.value=''; if(!f) return;
+  try{ const { img, url }=await loadImageFromFile(f);
+    openPasteModal({ img, crop:true, base:true, opt:{ feather:0, radius:0, photo:'polaroid', dOn:true, dVal:todayStr() }, onDone:async(c,op)=>{ URL.revokeObjectURL(url); const b=bakePaste(c,op); if(!await okToReplaceDeco()) return; await openEditor(b.toDataURL('image/png'),{ ...freshState(), inkTop:true },'deco'); scheduleProjectSave(); } });
+  }catch(err){ console.warn(err); toast('画像を読み込めなかったよ'); }
+};
+$c('decoPick').onclick=()=>$c('fileDecoMulti').click(); $c('decoBlank').onclick=()=>startPaper([]);
+$c('fileDecoMulti').onchange=async e=>{ const f=[...e.target.files]; e.target.value=''; if(!f.length) return; const cs=await filesToCanvases(f); if(cs.length) startPaper(cs); };
+$c('decoPaste').onclick=()=>$c('pasteImageInput').click(); $c('decoFrameBtn').onclick=openDecoModal;
+fillDeco(); loadColFrames(); loadTray();
 </script>
 </body>
 </html>
