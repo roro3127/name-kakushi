@@ -763,7 +763,8 @@ function sizeLabel(dataUrl){
   const b=(dataUrl.length-dataUrl.indexOf(',')-1)*.75;
   return b>=1048576 ? (b/1048576).toFixed(1)+'MB' : Math.max(1,Math.round(b/1024))+'KB';
 }
-function showResultModal(canvas, filename){
+/* trim＝{ full:切り取る前の画像, r:今の枠 }。切り取っていない時はなし */
+function showResultModal(canvas, filename, trim){
   const base = filename.replace(/\.[^.]+$/,'');
   const m = showModal(`
     <h3>できあがり！</h3>
@@ -772,9 +773,11 @@ function showResultModal(canvas, filename){
       <button type="button" class="mini-btn" data-fmt="jpeg">軽め（JPEG）</button>
     </div>
     <p class="small-note" id="rmInfo" style="margin:0 0 6px;"></p>
-    <img class="resultImg" id="rmImg" alt="">
+    <img class="resultImg" id="rmImg" alt="" style="display:block;width:auto;max-width:100%;max-height:36vh;margin:0 auto 8px;">
     <p class="small-note" style="line-height:1.7;">📱 画像を<b>長押し</b>して「画像を保存」を選んでね（アプリ内ブラウザだと自動ダウンロードが効かないことがあるよ）<br>PCやブラウザによっては下のボタンからも保存できるよ</p>
     <div class="toolbar" style="margin:8px 0 0;">
+      <button class="btn btn-outline" id="rmTrim" type="button">✂️ ${trim?'切り取り直す':'切り取る'}</button>
+      ${trim?'<button class="btn btn-outline" id="rmUntrim" type="button">↺ 切り取る前に戻す</button>':''}
       ${/^watermark/.test(base)?'':'<button class="btn btn-outline" id="rmWm" type="button">💧 透かしを入れる</button>'}
       <button class="btn btn-outline" id="rmTray" type="button">📥 コラージュに使う</button>
     </div>
@@ -811,6 +814,13 @@ function showResultModal(canvas, filename){
     }catch(e){ console.warn(e); }
   },60);
   document.getElementById('rmClose').onclick=()=>m.close();
+  document.getElementById('rmTrim').onclick=()=>{
+    m.close(); const full=trim?.full||canvas, W=full.width, H=full.height;
+    openTrimModal({ src:full, multi:false, title:'✂️ 切り取る', okLabel:'この範囲にする', note:'枠の丸をなぞって、使う所だけにしてね。長い画像は、枠の中をなぞると上下に動くよ', rects:[trim?.r||{x0:0,y0:0,x1:W,y1:H}],
+      onCancel:()=>showResultModal(canvas, filename, trim),
+      onDone:([r])=>{ if(r.x0<=0&&r.y0<=0&&r.x1>=W&&r.y1>=H) showResultModal(full, filename); else showResultModal(cropTo(full,r,1e9), filename, { full, r }); } });
+  };
+  if(trim) document.getElementById('rmUntrim').onclick=()=>{ m.close(); showResultModal(trim.full, filename); };
   if(document.getElementById('rmWm')) document.getElementById('rmWm').onclick=()=>{ m.close(); goWatermark(canvas); };
   document.getElementById('rmTray').onclick=()=>{ m.close(); goCollage(canvas, {n:'名前隠し',s:'つなげた画像',w:'透かし入り',d:'デコった画像'}[base[0]]); };
 }
@@ -6018,7 +6028,7 @@ fillDeco(); loadColFrames(); loadTray();
 
 /* ==================== ✂️ 切り取る（置き場に入れる前・貼った画像） ==================== */
 /* rects＝元の画像の座標。multi なら枠をいくつでも作れる */
-function openTrimModal({ src, title, note, multi, rects, fade, okLabel, onDone }){
+function openTrimModal({ src, title, note, multi, rects, fade, okLabel, onDone, onCancel }){
   const W=src.width||src.naturalWidth, H=src.height||src.naturalHeight, MIN=Math.max(8,Math.min(W,H)*.03);
   let rs=(rects||[]).map(r=>({...r})), sel=rs.length?0:-1, zoom=1, drag=null, raf=0;
   const m=showModal(`<h3>${title}</h3><p class="small-note" style="margin:0 0 6px;line-height:1.6;">${note}</p>
@@ -6028,7 +6038,8 @@ function openTrimModal({ src, title, note, multi, rects, fade, okLabel, onDone }
     <div class="modal-actions"><button class="btn btn-outline" id="tmNo">キャンセル</button><button class="btn btn-primary" id="tmOk"></button></div>`);
   const box=$c('tmBox'), cv=$c('tmCv'), ds=Math.min(1,1000/W,Math.sqrt(5e6/(W*H))); cv.width=Math.max(1,Math.round(W*ds)); cv.height=Math.max(1,Math.round(H*ds));
   let fadeOn=!!fade;
-  const base=()=>Math.min(box.clientWidth, multi ? box.clientWidth : box.clientWidth, multi ? 1e9 : innerHeight*.48*W/H);
+  /* つなげた長い画像は、横幅いっぱいにして上下に動かす */
+  const base=()=>Math.min(box.clientWidth, multi||H/W>2.6 ? 1e9 : innerHeight*.48*W/H);
   const size=()=>{ cv.style.width=Math.round(base()*zoom)+'px'; cv.style.height=Math.round(base()*zoom*H/W)+'px'; $c('tmZ').textContent=Math.round(zoom*100)+'%'; draw(); };
   const k=()=>W/cv.getBoundingClientRect().width; /* 画面1pxが元の画像の何pxか */
   function draw(){
@@ -6062,6 +6073,8 @@ function openTrimModal({ src, title, note, multi, rects, fade, okLabel, onDone }
   cv.addEventListener('pointerdown',e=>{
     if(drag) return; cv.setPointerCapture?.(e.pointerId); const p=pt(e); let i=-1, ed=null;
     if(sel>=0 && (ed=edges(rs[sel],p))) i=sel; else for(let j=rs.length-1;j>=0;j--) if((ed=edges(rs[j],p))){ i=j; break; }
+    /* 枠が画面より長い時は、枠の中をなぞるとスクロール */
+    if(i>=0 && !ed.length && (rs[i].y1-rs[i].y0)/k()>box.clientHeight){ sel=i; draw(); drag={ id:e.pointerId, scroll:true, x:e.clientX, y:e.clientY }; return; }
     if(i>=0){ sel=i; drag={ id:e.pointerId, ed, p, o:{...rs[i]}, e:{ clientX:e.clientX, clientY:e.clientY } }; if(!raf) raf=requestAnimationFrame(loop); draw(); }
     else drag={ id:e.pointerId, scroll:true, x:e.clientX, y:e.clientY };
   });
@@ -6072,7 +6085,7 @@ function openTrimModal({ src, title, note, multi, rects, fade, okLabel, onDone }
   if(multi){ $c('tmAdd').onclick=add; $c('tmDel').onclick=()=>{ if(sel<0){ toast('消したい枠をタップして選んでね'); return; } rs.splice(sel,1); sel=rs.length-1; draw(); }; }
   else $c('tmFull').onclick=()=>{ rs=[{x0:0,y0:0,x1:W,y1:H}]; sel=0; draw(); };
   if(fade!=null){ $c('tmFadeSeg').onclick=e=>{ const b=e.target.closest('[data-tf]'); if(b){ fadeOn=!!+b.dataset.tf; draw(); } }; $c('tmFade').oninput=draw; }
-  $c('tmNo').onclick=()=>m.close();
+  $c('tmNo').onclick=()=>{ m.close(); onCancel?.(); };
   $c('tmOk').onclick=()=>{ if(!rs.length) return; const out=rs.map(r=>({ x0:Math.round(r.x0), y0:Math.round(r.y0), x1:Math.round(r.x1), y1:Math.round(r.y1) })), f=fadeOn&&fade!=null?+$c('tmFade').value:0; m.close(); onDone(out,f); };
   size(); if(multi && !rs.length) add();
 }
