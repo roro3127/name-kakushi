@@ -482,7 +482,7 @@
         <button id="cutBgBtn" type="button" title="後ろの色を変えて、消し残しを探す" style="width:auto;padding:0 10px;font-size:.78rem;">🎨 後ろの色</button>
       </div>
       <div class="canvas-wrap" id="cutWrap" style="max-height:60vh;"><canvas id="cutCanvas" class="cut-bg0" style="touch-action:none;"></canvas></div>
-      <button class="mini-btn" id="cutReset" type="button" style="margin-top:8px;">↺ 最初からやり直す</button>
+      <div class="seg" style="margin-top:8px;"><button class="mini-btn" id="cutTrim" type="button">✂️ トリミング</button><button class="mini-btn" id="cutReset" type="button">↺ 最初からやり直す</button></div>
       <div class="divider"></div>
       <div class="section-title">② 分ける・フチをつける</div>
       <div class="toolbar" style="margin-top:4px;">
@@ -532,8 +532,8 @@
   </section>
 
   <section id="backupBox" style="margin-top:14px;background:var(--white);border-radius:14px;box-shadow:var(--shadow);padding:18px;">
-    <div class="section-title">🗂️ バックアップ</div>
-    <p class="small-note" style="line-height:1.7;margin:0 0 8px;">登録した名前・絵文字・マイスタンプ・マイ透かし画像・フレーム・お気に入り加工・プリセットをまとめてファイルに保存／復元できるよ。機種変更やブラウザを変えるときに使ってね</p>
+    <div class="section-title">🗂️ バックアップ（全部まとめて）</div>
+    <p class="small-note" style="line-height:1.7;margin:0 0 8px;"><b>どのタブから押しても同じだよ。</b>登録した名前・絵文字・マイスタンプ・マイ透かし画像・フレーム・お気に入り加工・プリセットをまとめてファイルに保存／復元できるよ。機種変更やブラウザを変えるときに使ってね</p>
     <div class="toolbar">
       <button class="btn btn-outline" id="btnExport">⬇️ 書き出す（JSON）</button>
       <button class="btn btn-outline" id="btnImport">⬆️ 読み込む</button>
@@ -2843,9 +2843,50 @@ function showZoomBadge(){
   showZoomBadge._t = setTimeout(()=>b.classList.remove('show'), 900);
 }
 
+/* 離したのに残ってしまった指の記録を片づける（残ると1本指でも拡大縮小になってしまう） */
+function forgetPointers(){
+  if(!pointers.size && !pinchStart && !itemPinch) return;
+  pointers.clear(); pinchStart=null; endItemPinch(); cancelActiveStroke();
+  if(opDrag?.check || dragTarget?.check || selDrag?.check) scheduleProjectSave();
+  panStart=null; dragTarget=null; opDrag=null; selDrag=null;
+}
+/* 選んでいる画像の上で2本指を使うと、その画像だけ大きさと場所が変わる */
+let itemPinch=null, selBeforeTouch=null, lastEdDown=null, touchCount=0;
+function startItemPinch(pts){
+  if(tool!=='move' || selBeforeTouch?.type!=='stamp') return false;
+  const st=edState.stamps.find(x=>x.id===selBeforeTouch.id); if(!st) return false;
+  const a=screenToImg(pts[0].x,pts[0].y), b=screenToImg(pts[1].x,pts[1].y), c={ x:(a.x+b.x)/2, y:(a.y+b.y)/2 };
+  if(!stampHit(st,a) && !stampHit(st,b) && !stampHit(st,c)) return false;
+  itemPinch={ id:st.id, orig:{...st}, dist:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)), c, check:false }; return true;
+}
+function moveItemPinch(pts){
+  const P=itemPinch, st=edState?.stamps.find(x=>x.id===P.id); if(!st) return;
+  const a=screenToImg(pts[0].x,pts[0].y), b=screenToImg(pts[1].x,pts[1].y), c={ x:(a.x+b.x)/2, y:(a.y+b.y)/2 }, o=P.orig; let k=Math.hypot(a.x-b.x,a.y-b.y)/P.dist;
+  if(!P.check){ if(Math.abs(k-1)<.02 && Math.hypot(c.x-P.c.x,c.y-P.c.y)<4/view.scale) return; P.check=true; checkpoint(); }
+  if(o.type==='image'){ const cap=Math.max(1200,baseImg.naturalWidth,baseImg.naturalHeight)*3; k=Math.max(24/Math.min(o.width,o.height),Math.min(cap/Math.max(o.width,o.height),k)); st.width=o.width*k; st.height=o.height*k; }
+  else { st.fontSize=Math.max(10,Math.min(Math.max(300,baseImg.naturalWidth/2),o.fontSize*k)); k=st.fontSize/o.fontSize; }
+  st.x=c.x+(o.x-P.c.x)*k; st.y=c.y+(o.y-P.c.y)*k; requestRender();
+}
+function endItemPinch(){ if(itemPinch?.check && edState){ scheduleProjectSave(); updateSelBar(); } itemPinch=null; }
+
 edCanvas.addEventListener('pointerdown', (e)=>{
+  /* isPrimary＝1本目の指。その時点で残っている記録は、もう離れた指のもの */
+  if(e.isPrimary) forgetPointers();
+  lastEdDown = e; edDown(e);
+});
+/* 画面に触れている指の本当の本数と合わせる（機種によって pointerup が届かない時の保険） */
+edCanvas.addEventListener('touchstart', e=>{
+  touchCount=e.touches.length;
+  if(e.touches.length===1 && pointers.size>1 && lastEdDown){ forgetPointers(); edDown(lastEdDown); }
+}, { passive:true });
+['touchend','touchcancel'].forEach(t=>window.addEventListener(t, e=>{
+  touchCount=e.touches.length;
+  if(!touchCount) setTimeout(()=>{ if(!touchCount && pointers.size) [...pointers.keys()].forEach(id=>endPointer({ pointerId:id })); },60);
+}, { passive:true }));
+function edDown(e){
   e.preventDefault();
-  edCanvas.setPointerCapture(e.pointerId);
+  try{ edCanvas.setPointerCapture(e.pointerId); }catch(err){}
+  if(!pointers.size) selBeforeTouch = selected ? {...selected} : null;
   pointers.set(e.pointerId, holderPos(e));
 
   if(pointers.size===2){
@@ -2854,6 +2895,11 @@ edCanvas.addEventListener('pointerdown', (e)=>{
     dragTarget = null; panStart = null; if(selDrag){ if(selDrag.check) scheduleProjectSave(); selDrag=null; }
     if(opDrag){ if(opDrag.check) scheduleProjectSave(); opDrag=null; }
     const pts = [...pointers.values()];
+    if(tool==='move'){
+      /* 1本目の指で選びかえてしまった分は、元の選択に戻す */
+      if(JSON.stringify(selected)!==JSON.stringify(selBeforeTouch)){ selected=selBeforeTouch; updateSelBar(); requestRender(); }
+      if(startItemPinch(pts)) return;
+    }
     pinchStart = {
       dist: Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y),
       cx: (pts[0].x+pts[1].x)/2, cy: (pts[0].y+pts[1].y)/2,
@@ -2951,13 +2997,14 @@ edCanvas.addEventListener('pointerdown', (e)=>{
     openCommentModal(null, ip);
     return;
   }
-});
+}
 
 edCanvas.addEventListener('pointermove', (e)=>{
   if(!pointers.has(e.pointerId)) return;
   e.preventDefault();
   pointers.set(e.pointerId, holderPos(e));
 
+  if(itemPinch){ if(pointers.size>=2) moveItemPinch([...pointers.values()]); return; }
   if(pointers.size>=2 && pinchStart){
     const pts = [...pointers.values()];
     const dist = Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
@@ -3042,7 +3089,7 @@ edCanvas.addEventListener('pointermove', (e)=>{
 function endPointer(e){
   if(!pointers.has(e.pointerId)) return;
   pointers.delete(e.pointerId);
-  if(pointers.size<2) pinchStart = null;
+  if(pointers.size<2){ pinchStart = null; endItemPinch(); }
   if(pointers.size===0){
     if(activeStroke && !activeStroke.erase){
       if(activeStroke.points.length>0){
@@ -3092,7 +3139,7 @@ window.addEventListener('pointercancel', endPointer);
 edCanvas.addEventListener('lostpointercapture', endPointer);
 document.addEventListener('visibilitychange', ()=>{
   if(document.hidden && pointers.size){
-    pointers.clear(); pinchStart=null;
+    pointers.clear(); pinchStart=null; endItemPinch();
     if(activeStroke && !activeStroke.erase){ clearScratch(); activeStroke=null; }
     if(activeStroke && activeStroke.erase){
       checkpoint();
@@ -3365,7 +3412,7 @@ async function runAutoDetect(){
 async function openEditor(dataUrl, restoredState, mode='hide'){
   const img = new Image();
   await new Promise((res, rej)=>{ img.onload=res; img.onerror=rej; img.src=dataUrl; });
-  clearTimeout(projectSaveTimer);
+  clearTimeout(projectSaveTimer); pointers.clear(); pinchStart=null; itemPinch=null; panStart=null; dragTarget=null; opDrag=null; selDrag=null;
   edMode = mode; sceneSig='';
   document.getElementById('decoToolBtn').style.display = mode==='deco' ? '' : 'none';
   baseImg = img;
@@ -5245,9 +5292,28 @@ function cutPush(){
 }
 function cutUndo(){
   if(!cut?.hist.length) return;
-  cut.img.data.set(cut.hist.pop()); cut.wand=null;
+  const last=cut.hist.pop();
+  if(last.trim) setCutSize(last.w,last.h,last.data,last.orig,last.full); else cut.img.data.set(last);
+  cut.wand=null;
   $c('cutUndo').disabled=!cut.hist.length;
   cutChanged();
+}
+/* トリミングした時・戻した時に、画像の大きさごと入れ替える。full＝トリミング前の元の絵 */
+function setCutSize(w,h,data,orig,full){
+  const fit=(innerHeight*.55)/(h/w*Math.max(1,cutWrap.clientWidth));
+  cut.w=w; cut.h=h; cut.img=new ImageData(new Uint8ClampedArray(data),w,h); cut.orig=orig; cut.full=full; cut.wand=null;
+  cut.src=makeCanvas(w,h); cut.src.getContext('2d',{ willReadFrequently:true });
+  cutCanvas.width=w; cutCanvas.height=h; cutPieces=[]; cutLabels=null; cutDraft=null; $c('cutGapRow').style.display='none'; setCutZoom(Math.min(1,fit));
+}
+function cutTrim(){
+  if(!cut) return;
+  openTrimModal({ src:cut.src, multi:false, title:'✂️ トリミング', okLabel:'この範囲にする', note:'枠の丸をなぞって、使う所だけにしてね。「↶ 戻る」で元に戻せるよ', rects:[{x0:0,y0:0,x1:cut.w,y1:cut.h}], onDone:([r])=>{
+    const w=r.x1-r.x0, h=r.y1-r.y0; if(w===cut.w && h===cut.h) return;
+    const part=a=>{ const o=new Uint8ClampedArray(w*h*4); for(let y=0;y<h;y++){ const i=((y+r.y0)*cut.w+r.x0)*4; o.set(a.subarray(i,i+w*4),y*w*4); } return o; };
+    const before={ trim:true, w:cut.w, h:cut.h, data:cut.img.data, orig:cut.orig, full:cut.full };
+    cut.hist=cut.hist.slice(-2); setCutSize(w,h,part(cut.img.data),part(cut.orig),cut.full||{ w:before.w, h:before.h, orig:before.orig });
+    cut.hist.push(before); $c('cutUndo').disabled=false; cutChanged(); toast('トリミングしたよ');
+  } });
 }
 function cutChanged(){ cut.src.getContext('2d').putImageData(cut.img,0,0); drawCut(); scheduleCutPieces(); }
 /* ---- 背景を消す ---- */
@@ -5391,12 +5457,12 @@ function setCutTool(t){
   $c('cutHint').textContent=CUT_HINT[t]+'（2本指で拡大・移動）'; cutPtrPos=null; drawCut();
 }
 document.querySelectorAll('#cutTools [data-ct]').forEach(b=>b.addEventListener('click',()=>setCutTool(b.dataset.ct)));
-$c('cutUndo').addEventListener('click', cutUndo);
+$c('cutUndo').addEventListener('click', cutUndo); $c('cutTrim').addEventListener('click', cutTrim);
 /* ---- 指の操作 ---- */
 const cutPts=new Map(); let cutPinch=null, cutAct=null, cutPtrPos=null;
 function cutPoint(e){ const r=cutCanvas.getBoundingClientRect(); return { x:(e.clientX-r.left)/r.width*cut.w, y:(e.clientY-r.top)/r.height*cut.h }; }
 cutCanvas.addEventListener('pointerdown', e=>{
-  if(!cut) return; cutCanvas.setPointerCapture?.(e.pointerId);
+  if(!cut) return; if(e.isPrimary && cutPts.size){ cutPts.clear(); cutPinch=null; cutAct=null; cutDraft=null; } cutCanvas.setPointerCapture?.(e.pointerId);
   cutPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(cutPts.size===2){
     /* 2本目の指が来たら、描きかけは取り消して拡大・移動に */
@@ -5596,7 +5662,7 @@ $c('cutPaste').addEventListener('click', async ()=>{
 document.addEventListener('paste', e=>{ if(!$c('panel-cut').classList.contains('active') || editorOpen() || /INPUT|TEXTAREA/.test(e.target.tagName||'')) return; const f=pastedImage(e); if(f){ e.preventDefault(); loadCutImage(f); } });
 $c('cutReset').addEventListener('click', async()=>{
   if(!cut || !await confirmModal('最初の状態に戻す？（消した所も枠もリセットするよ）','戻す')) return;
-  cut.img.data.set(cut.orig); cut.hist=[]; cut.wand=null; cutPieces=[]; cutLabels=null; $c('cutUndo').disabled=true; $c('cutGapRow').style.display='none'; setCutTool('wand'); cutChanged();
+  if(cut.full) setCutSize(cut.full.w,cut.full.h,cut.full.orig,cut.full.orig,null); else cut.img.data.set(cut.orig); cut.hist=[]; cut.wand=null; cutPieces=[]; cutLabels=null; $c('cutUndo').disabled=true; $c('cutGapRow').style.display='none'; setCutTool('wand'); cutChanged();
 });
 
 /* ==================== 🎨 デコる（台紙・コラージュ・フレーム・日付・置き場） ==================== */
@@ -6071,7 +6137,7 @@ function openTrimModal({ src, title, note, multi, rects, fade, okLabel, onDone, 
   /* 枠を画面の端まで引っぱったら、自動でスクロール */
   const loop=()=>{ if(!drag||drag.scroll||!$c('tmBox')){ raf=0; return; } const b=box.getBoundingClientRect(), y=drag.e.clientY; const v=y<b.top+28?-6:y>b.bottom-28?6:0; if(v&&drag.moved){ const s=box.scrollTop; box.scrollTop+=v; if(box.scrollTop!==s) apply(); } raf=requestAnimationFrame(loop); };
   cv.addEventListener('pointerdown',e=>{
-    if(drag) return; cv.setPointerCapture?.(e.pointerId); const p=pt(e); let i=-1, ed=null;
+    if(drag && !e.isPrimary) return; cv.setPointerCapture?.(e.pointerId); const p=pt(e); let i=-1, ed=null;
     if(sel>=0 && (ed=edges(rs[sel],p))) i=sel; else for(let j=rs.length-1;j>=0;j--) if((ed=edges(rs[j],p))){ i=j; break; }
     /* 枠が画面より長い時は、枠の中をなぞるとスクロール */
     if(i>=0 && !ed.length && (rs[i].y1-rs[i].y0)/k()>box.clientHeight){ sel=i; draw(); drag={ id:e.pointerId, scroll:true, x:e.clientX, y:e.clientY }; return; }
